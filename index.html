@@ -72,7 +72,7 @@
     padding: 16px;
     box-shadow: 0 6px 18px rgba(106, 56, 176, 0.06);
     margin-bottom: 24px;
-    overflow: hidden;
+    overflow: visible;   /* 让 tooltip 不被裁切 */
   }
 
   .tables-row {
@@ -427,10 +427,9 @@ function renderChart(records) {
   const todayStr = getLocalDateStr();
   const yesterday = getLocalDateStr(new Date(Date.now() - 86400000));
   const series = [];
-  const legendData = [];
   const seriesColorMap = {};
 
-  // 按层级排列：先灰色（底层），再昨日，最后今日（最前）
+  // 图层顺序：灰色（底层）→ 昨日 → 今日（最前）
   const grayDates = dates.filter(d => d !== todayStr && d !== yesterday).sort();
   const orderedDates = [...grayDates, yesterday, todayStr].filter(d => byDate[d]);
 
@@ -441,10 +440,10 @@ function renderChart(records) {
       data.push(hourData[h] !== undefined ? hourData[h] : null);
     }
 
-    let lineColor = "#c8c8c8";   // 其余日期灰色更淡
+    let lineColor = "#c8c8c8";   // 其余灰色更淡
     let lineWidth = 1;
     let lineType = 'solid';
-    let z = 1;                   // 底层
+    let z = 1;
 
     if (date === todayStr) {
       lineColor = "#e94e9b"; lineWidth = 1.6; lineType = 'solid'; z = 10;
@@ -453,9 +452,6 @@ function renderChart(records) {
     }
 
     const labelDate = date.substring(5);
-    if (date === todayStr || date === yesterday) {
-      legendData.push(labelDate);
-    }
     seriesColorMap[labelDate] = lineColor;
     series.push({
       name: labelDate,
@@ -472,21 +468,36 @@ function renderChart(records) {
     });
   });
 
-  // 图例：今日、昨日、近7日灰色（放在最后）
-  legendData.push("近7日");
+  // “近7日”灰色占位系列：无数据，只用于图例显示
+  const otherLegendName = "近7日";
+  const placeholderSeries = {
+    name: otherLegendName,
+    type: 'line',
+    data: [],
+    showSymbol: false,
+    itemStyle: { color: "#c8c8c8", borderWidth: 0 },
+    lineStyle: { color: "#c8c8c8", width: 1, type: 'solid' },
+    z: 0
+  };
+
+  // 图例顺序：近7日、昨日、今日（按时间倒序，最新在前）
+  const legendData = [otherLegendName];
+  if (yesterday && byDate[yesterday]) legendData.push(yesterday.substring(5));
+  if (todayStr && byDate[todayStr]) legendData.push(todayStr.substring(5));
 
   const option = {
     tooltip: {
       trigger: 'axis',
+      confine: false,                       // 不限制在图表容器内
       backgroundColor: '#ffffff',
       borderColor: '#e6def5',
       borderWidth: 1,
       padding: 10,
       textStyle: { color: '#2c1a4a', fontSize: 13 },
-      extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px;',
+      extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px; z-index: 99999;',
       formatter: function(params) {
-        // 过滤掉“近7日”占位（无真实数据），按时间倒序
-        const realParams = params.filter(p => p.seriesName !== "近7日");
+        // 过滤占位系列，按时间倒序
+        const realParams = params.filter(p => p.seriesName !== otherLegendName);
         const sorted = realParams.slice().sort((a, b) => {
           return b.seriesName.localeCompare(a.seriesName);
         });
@@ -516,11 +527,7 @@ function renderChart(records) {
       itemWidth: 8,
       itemHeight: 8,
       itemGap: 16,
-      textStyle: { fontSize: 12, color: '#2c1a4a' },
-      // 为“近7日”图例项指定灰色
-      formatter: function(name) {
-        return name;
-      }
+      textStyle: { fontSize: 12, color: '#2c1a4a' }
     },
     grid: {
       left: 48,
@@ -553,7 +560,7 @@ function renderChart(records) {
       },
       splitLine: { lineStyle: { color: '#f0eaf9' } }
     },
-    series: series
+    series: [...series, placeholderSeries]
   };
 
   chartInstance.setOption(option);
