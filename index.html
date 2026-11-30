@@ -72,7 +72,7 @@
     padding: 16px;
     box-shadow: 0 6px 18px rgba(106, 56, 176, 0.06);
     margin-bottom: 24px;
-    overflow: visible;   /* 让 tooltip 不被裁切 */
+    overflow: visible;
   }
 
   .tables-row {
@@ -429,7 +429,6 @@ function renderChart(records) {
   const series = [];
   const seriesColorMap = {};
 
-  // 图层顺序：灰色（底层）→ 昨日 → 今日（最前）
   const grayDates = dates.filter(d => d !== todayStr && d !== yesterday).sort();
   const orderedDates = [...grayDates, yesterday, todayStr].filter(d => byDate[d]);
 
@@ -440,7 +439,7 @@ function renderChart(records) {
       data.push(hourData[h] !== undefined ? hourData[h] : null);
     }
 
-    let lineColor = "#c8c8c8";   // 其余灰色更淡
+    let lineColor = "#c8c8c8";
     let lineWidth = 1;
     let lineType = 'solid';
     let z = 1;
@@ -480,15 +479,16 @@ function renderChart(records) {
     z: 0
   };
 
-  // 图例顺序：近7日、昨日、今日（按时间倒序，最新在前）
-  const legendData = [otherLegendName];
-  if (yesterday && byDate[yesterday]) legendData.push(yesterday.substring(5));
+  // 图例倒序：今日 → 昨日 → 近7日
+  const legendData = [];
   if (todayStr && byDate[todayStr]) legendData.push(todayStr.substring(5));
+  if (yesterday && byDate[yesterday]) legendData.push(yesterday.substring(5));
+  legendData.push(otherLegendName);
 
   const option = {
     tooltip: {
       trigger: 'axis',
-      confine: false,                       // 不限制在图表容器内
+      confine: false,
       backgroundColor: '#ffffff',
       borderColor: '#e6def5',
       borderWidth: 1,
@@ -496,7 +496,6 @@ function renderChart(records) {
       textStyle: { color: '#2c1a4a', fontSize: 13 },
       extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px; z-index: 99999;',
       formatter: function(params) {
-        // 过滤占位系列，按时间倒序
         const realParams = params.filter(p => p.seriesName !== otherLegendName);
         const sorted = realParams.slice().sort((a, b) => {
           return b.seriesName.localeCompare(a.seriesName);
