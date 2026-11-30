@@ -185,7 +185,7 @@
     pointer-events: none;
     user-select: none;
     z-index: 9999;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='120'><text x='20' y='70' font-size='20' font-weight='900' fill='rgba(106,56,176,0.10)' transform='rotate(-25 100 60)'>mzc051</text></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='160'><text x='0' y='80' font-size='20' fill='rgba(106,56,176,0.10)' font-family='-apple-system,PingFang SC,Microsoft YaHei,sans-serif' transform='rotate(-30 0 80)'>mzc051</text></svg>");
     background-repeat: repeat;
     background-size: 240px 160px;
   }
@@ -343,7 +343,6 @@ function getLocalDateStr(d) {
   return `${y}-${m}-${day}`;
 }
 
-// 票数涨幅：正粉、负灰、0灰
 function formatVoteChange(n, defaultVal = "-") {
   if (n === undefined || n === null || n === "") return { text: defaultVal, cls: "gray-text" };
   const num = Number(n);
@@ -351,7 +350,6 @@ function formatVoteChange(n, defaultVal = "-") {
   return { text: num > 0 ? `+${num}` : `${num}`, cls: "pink-text" };
 }
 
-// 排名涨幅：正粉（前进）、负绿（下降）、0灰
 function formatRankChange(n, defaultVal = "-") {
   if (n === undefined || n === null || n === "") return { text: defaultVal, cls: "gray-text" };
   const num = Number(n);
@@ -432,35 +430,32 @@ function renderChart(records) {
   const legendData = [];
   const seriesColorMap = {};
 
-  const otherLegendName = "近7日";
-  const orderedDates = dates.slice().reverse();
+  // 按层级排列：先灰色（底层），再昨日，最后今日（最前）
+  const grayDates = dates.filter(d => d !== todayStr && d !== yesterday).sort();
+  const orderedDates = [...grayDates, yesterday, todayStr].filter(d => byDate[d]);
 
-  orderedDates.forEach((date, index) => {
+  orderedDates.forEach((date) => {
     const hourData = byDate[date];
     const data = [];
     for (let h = 0; h <= 24; h++) {
       data.push(hourData[h] !== undefined ? hourData[h] : null);
     }
 
-    let lineColor = "#999999";
-    let lineWidth = 1.2;
+    let lineColor = "#c8c8c8";   // 其余日期灰色更淡
+    let lineWidth = 1;
     let lineType = 'solid';
+    let z = 1;                   // 底层
 
     if (date === todayStr) {
-      lineColor = "#e94e9b"; lineWidth = 1.6; lineType = 'solid';
+      lineColor = "#e94e9b"; lineWidth = 1.6; lineType = 'solid'; z = 10;
     } else if (date === yesterday) {
-      lineColor = "#cfacff"; lineWidth = 1.2; lineType = 'solid';
-    } else {
-      lineColor = "#999999"; lineWidth = 1; lineType = 'solid';
+      lineColor = "#cfacff"; lineWidth = 1.2; lineType = 'solid'; z = 5;
     }
 
     const labelDate = date.substring(5);
     if (date === todayStr || date === yesterday) {
       legendData.push(labelDate);
-    } else if (legendData.indexOf(otherLegendName) === -1) {
-      legendData.push(otherLegendName);
     }
-
     seriesColorMap[labelDate] = lineColor;
     series.push({
       name: labelDate,
@@ -471,10 +466,14 @@ function renderChart(records) {
       showSymbol: true,
       symbol: 'circle',
       symbolSize: 3,
+      z: z,
       itemStyle: { color: lineColor, borderWidth: 0 },
       lineStyle: { color: lineColor, width: lineWidth, type: lineType }
     });
   });
+
+  // 图例：今日、昨日、近7日灰色（放在最后）
+  legendData.push("近7日");
 
   const option = {
     tooltip: {
@@ -486,7 +485,9 @@ function renderChart(records) {
       textStyle: { color: '#2c1a4a', fontSize: 13 },
       extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px;',
       formatter: function(params) {
-        const sorted = params.slice().sort((a, b) => {
+        // 过滤掉“近7日”占位（无真实数据），按时间倒序
+        const realParams = params.filter(p => p.seriesName !== "近7日");
+        const sorted = realParams.slice().sort((a, b) => {
           return b.seriesName.localeCompare(a.seriesName);
         });
         let html = '<div class="chart-tooltip">';
@@ -515,7 +516,11 @@ function renderChart(records) {
       itemWidth: 8,
       itemHeight: 8,
       itemGap: 16,
-      textStyle: { fontSize: 12, color: '#2c1a4a' }
+      textStyle: { fontSize: 12, color: '#2c1a4a' },
+      // 为“近7日”图例项指定灰色
+      formatter: function(name) {
+        return name;
+      }
     },
     grid: {
       left: 48,
