@@ -354,7 +354,7 @@
     </div>
     <span class="divider">|</span>
     <div class="today-item">
-      <span class="label" id="distanceLabel">距TOP1</span>
+      <span class="label" id="distanceLabel">与第10票差</span>
       <span class="value" id="todayDistanceTo100">-</span>
     </div>
   </div>
@@ -536,16 +536,16 @@ let latestSongVotes = null;
 function updateDistance() {
   const elDistance = document.getElementById("todayDistanceTo100");
   const labelEl = document.getElementById("distanceLabel");
-  labelEl.innerText = "距第一名差";
+  labelEl.innerText = "与第10票差";
   elDistance.className = "value orange-text";
 
-  const top1 = top15Latest[0];
-  if (!top1 || latestSongVotes === null) {
+  const top10 = top15Latest.find(r => Number(r["排名"]) === 10);
+  if (!top10 || latestSongVotes === null) {
     elDistance.innerText = "-";
     return;
   }
 
-  const gap = (Number(top1["票数"]) || 0) - latestSongVotes;
+  const gap = (Number(top10["票数"]) || 0) - latestSongVotes;
   elDistance.innerText = fmtNum(gap);
 }
 
