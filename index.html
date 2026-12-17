@@ -308,9 +308,9 @@
     thead th:nth-child(1), tbody td:nth-child(1) { white-space: nowrap; }
 
     .table-card:nth-of-type(1) thead th:nth-child(1),
-    .table-card:nth-of-type(1) tbody td:nth-child(1) { width: 10%; }
+    .table-card:nth-of-type(1) tbody td:nth-child(1) { width: 14%; }
     .table-card:nth-of-type(1) thead th:nth-child(2),
-    .table-card:nth-of-type(1) tbody td:nth-child(2) { width: 40%; }
+    .table-card:nth-of-type(1) tbody td:nth-child(2) { width: 36%; }
     .table-card:nth-of-type(1) thead th:nth-child(3),
     .table-card:nth-of-type(1) tbody td:nth-child(3) { width: 28%; }
     .table-card:nth-of-type(1) thead th:nth-child(4),
@@ -690,7 +690,16 @@ function renderTop15(top15Records) {
     return;
   }
 
+  const times = [...new Set(top15Records.map(r => r["时间"]))].sort();
   const latestTime = top15Records[top15Records.length - 1]["时间"];
+  const prevTime = times.length >= 2 ? times[times.length - 2] : null;
+  const prevSnapshot = {};
+  if (prevTime) {
+    top15Records.filter(r => r["时间"] === prevTime).forEach(r => {
+      prevSnapshot[(r["歌曲名"] || "").trim()] = Number(r["排名"]);
+    });
+  }
+
   const latest = top15Records.filter(r => r["时间"] === latestTime);
   latest.sort((a, b) => Number(a["排名"]) - Number(b["排名"]));
   top15Latest = latest;
@@ -703,8 +712,19 @@ function renderTop15(top15Records) {
     const gapHtml = Number(r["排名"]) === 1
       ? "-"
       : fmtNum((Number(latest[i - 1]["票数"]) || 0) - (Number(r["票数"]) || 0));
+
+    const curRank = Number(r["排名"]);
+    const prevRank = prevSnapshot[(r["歌曲名"] || "").trim()];
+    let rankHtml = `<span class="rank">${r["排名"] || "-"}</span>`;
+    if (prevRank !== undefined && !isNaN(prevRank) && !isNaN(curRank)) {
+      const diff = prevRank - curRank;
+      if (diff > 0) rankHtml += ` / <span class="pink-text">+${diff}</span>`;
+      else if (diff < 0) rankHtml += ` / <span class="green-text">${diff}</span>`;
+      else rankHtml += ` / <span class="gray-text">-</span>`;
+    }
+
     return `<tr${isTarget ? ' class="highlight-row"' : ""}>
-      <td><span class="rank">${r["排名"] || "-"}</span></td>
+      <td>${rankHtml}</td>
       <td><span class="song-name">${r["歌曲名"] || "-"}</span> <span class="song-artist">- ${r["歌手"] || "-"}</span></td>
       <td class="votes">${voteText}</td>
       <td class="votes">${gapHtml}</td>
