@@ -552,15 +552,32 @@ function updateDistance() {
 const LINE_GRAY = "#c8c8c8";
 const LINE_PINK = "#e94e9b";
 
+function getValidDateStr(v) {
+  return (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.trim())) ? v.trim() : null;
+}
+
+function getChartDates() {
+  return [...new Set(top15All.map(r => r["时间"].split(" ")[0]))].sort();
+}
+
 function renderChart(dateStr) {
   const el = document.getElementById('trendChart');
   if (chartInstance) chartInstance.dispose();
   chartInstance = echarts.init(el);
 
+  let dayRecords = top15All.filter(r => r["时间"].startsWith(dateStr));
+  if (!dayRecords.length) {
+    const dates = getChartDates();
+    if (dates.length && dates[dates.length - 1] !== dateStr) {
+      renderChart(dates[dates.length - 1]);
+      return;
+    }
+  }
+
   const labels = Array.from({length: 25}, (_, i) => `${i}:00`);
 
   const bySong = {};
-  top15All.filter(r => r["时间"].startsWith(dateStr)).forEach(r => {
+  dayRecords.forEach(r => {
     const song = (r["歌曲名"] || "-").trim();
     const hour = parseInt(r["时间"].split(" ")[1].split(":")[0], 10);
     if (!bySong[song]) bySong[song] = {};
@@ -671,14 +688,18 @@ function renderChart(dateStr) {
 
 function initChartDate() {
   const input = document.getElementById("chartDate");
-  const dates = [...new Set(top15All.map(r => r["时间"].split(" ")[0]))].sort();
+  const dates = getChartDates();
   if (!dates.length || !input) return;
   const todayStr = getLocalDateStr();
   input.min = dates[0];
   input.max = todayStr;
-  input.value = dates.includes(todayStr) ? todayStr : dates[dates.length - 1];
+  const fallback = dates.includes(todayStr) ? todayStr : dates[dates.length - 1];
+  input.value = getValidDateStr(input.value) || fallback;
   renderChart(input.value);
-  input.onchange = () => renderChart(input.value);
+  input.onchange = () => {
+    const v = getValidDateStr(input.value);
+    if (v) renderChart(v);
+  };
 }
 
 function renderTop15(top15Records) {
