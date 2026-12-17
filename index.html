@@ -230,7 +230,7 @@
     font-family: -apple-system, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
     font-size: 13px;
     color: #2c1a4a;
-    min-width: 180px;
+    min-width: 320px;
   }
   .chart-tooltip .tt-head {
     display: flex;
@@ -255,8 +255,6 @@
     flex: 1;
     padding-right: 12px;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .chart-tooltip .tt-val { flex: 1; text-align: right; font-weight: 600; }
 
@@ -593,8 +591,11 @@ function renderChart(dateStr) {
     if (r["时间"] > latestHourTime) latestHourTime = r["时间"];
   });
   const rankMap = {};
+  const artistMap = {};
   dayRecords.filter(r => r["时间"] === latestHourTime).forEach(r => {
-    rankMap[(r["歌曲名"] || "-").trim()] = r["排名"];
+    const song = (r["歌曲名"] || "-").trim();
+    rankMap[song] = r["排名"];
+    artistMap[song] = r["歌手"] || "";
   });
 
   const series = Object.keys(bySong).map(song => {
@@ -643,9 +644,11 @@ function renderChart(dateStr) {
           .map(p => {
             const color = p.seriesName === TARGET_SONG ? LINE_PINK : "#999999";
             const rank = rankMap[p.seriesName];
-            const rankText = rank ? `第${rank}名 ` : "";
+            const artist = artistMap[p.seriesName];
+            const rankText = rank ? `${rank} ` : "";
+            const artistText = artist ? ` - ${artist}` : "";
             const valText = p.value > 0 ? '+' + p.value : p.value;
-            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${rankText}${p.seriesName}</span><span class="tt-val" style="color:${color}">${valText}</span></div>`;
+            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${rankText}${p.seriesName}${artistText}</span><span class="tt-val" style="color:${color}">${valText}</span></div>`;
           }).join('');
         const hourLabel = params.length ? labels[params[0].dataIndex] : "";
         return `<div class="chart-tooltip"><div class="tt-head"><span>歌曲</span><span>${hourLabel}</span></div>${rows}</div>`;
