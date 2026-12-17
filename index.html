@@ -579,6 +579,17 @@ function renderChart(dateStr) {
     };
   });
 
+  const OTHER_LEGEND = "其他";
+  const placeholderSeries = {
+    name: OTHER_LEGEND,
+    type: 'line',
+    data: [],
+    showSymbol: false,
+    itemStyle: { color: LINE_GRAY },
+    lineStyle: { color: LINE_GRAY, width: 1 },
+    z: 0
+  };
+
   chartInstance.setOption({
     tooltip: {
       trigger: 'axis',
@@ -591,13 +602,11 @@ function renderChart(dateStr) {
       extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px; z-index: 99999;',
       formatter: function(params) {
         const rows = params
-          .filter(p => p.value !== null && p.value !== undefined)
-          .sort((a, b) =>
-            ((b.seriesName === TARGET_SONG) - (a.seriesName === TARGET_SONG)) || (b.value - a.value))
+          .filter(p => p.seriesName !== OTHER_LEGEND && p.value !== null && p.value !== undefined)
+          .sort((a, b) => b.value - a.value)
           .map(p => {
             const color = p.seriesName === TARGET_SONG ? LINE_PINK : "#999999";
             const valText = p.value > 0 ? '+' + p.value : p.value;
-            const hourLabel = labels[p.dataIndex];
             return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${p.seriesName}</span><span class="tt-val" style="color:${color}">${valText}</span></div>`;
           }).join('');
         const hourLabel = params.length ? labels[params[0].dataIndex] : "";
@@ -605,7 +614,7 @@ function renderChart(dateStr) {
       }
     },
     legend: {
-      data: series.map(s => s.name),
+      data: [TARGET_SONG, OTHER_LEGEND],
       type: 'scroll',
       top: 0,
       left: 'center',
@@ -647,7 +656,7 @@ function renderChart(dateStr) {
       },
       splitLine: { lineStyle: { color: '#f0eaf9' } }
     },
-    series: series
+    series: [...series, placeholderSeries]
   });
 }
 
