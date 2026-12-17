@@ -27,7 +27,7 @@
     color: var(--text);
     padding: 32px 16px 64px;
   }
-  .wrap { max-width: 880px; margin: 0 auto; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
 
   h1 {
     margin: 0 0 6px;
@@ -306,7 +306,7 @@
     </div>
 
     <div class="card table-card" style="padding: 0;">
-      <div class="table-header">特定歌曲每日</div>
+      <div class="table-header">特定歌曲每日 · 近15条</div>
       <div class="table-wrapper">
         <table>
           <thead>
@@ -593,7 +593,6 @@ function renderTop15(top15Records) {
     return;
   }
 
-  // 取最新一次快照（同一时间戳）
   const latestTime = top15Records[top15Records.length - 1]["时间"];
   const latest = top15Records.filter(r => r["时间"] === latestTime);
   latest.sort((a, b) => Number(a["排名"]) - Number(b["排名"]));
