@@ -88,7 +88,7 @@ def fetch_current_data():
         rank = item.get("rank")
         name = item.get("name", "")
         score = item.get("score")
-        singers = item.get("singer", [])
+        singers = item.get("singers", [])
         singer_names = " / ".join(s.get("name", "") for s in singers) if singers else ""
         
         if rank is not None and rank <= TOP_N:
