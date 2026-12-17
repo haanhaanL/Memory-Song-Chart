@@ -182,6 +182,7 @@
   }
   tr.highlight-row:hover td { background: rgba(159, 104, 233, 0.22) !important; }
   tr.highlight-row td:first-child { box-shadow: inset 3px 0 0 var(--pink); }
+  tr.dim-row { opacity: 0.55; }
   .rank-change { font-weight: 700; }
   .pink-text { color: var(--pink); font-weight: 700; }
   .gray-text { color: var(--gray); font-weight: 700; }
@@ -587,6 +588,15 @@ function renderChart(dateStr) {
     }
   });
 
+  let latestHourTime = "";
+  dayRecords.forEach(r => {
+    if (r["时间"] > latestHourTime) latestHourTime = r["时间"];
+  });
+  const rankMap = {};
+  dayRecords.filter(r => r["时间"] === latestHourTime).forEach(r => {
+    rankMap[(r["歌曲名"] || "-").trim()] = r["排名"];
+  });
+
   const series = Object.keys(bySong).map(song => {
     const data = [];
     for (let h = 0; h <= 24; h++) {
@@ -632,8 +642,10 @@ function renderChart(dateStr) {
           .sort((a, b) => b.value - a.value)
           .map(p => {
             const color = p.seriesName === TARGET_SONG ? LINE_PINK : "#999999";
+            const rank = rankMap[p.seriesName];
+            const rankText = rank ? `第${rank}名 ` : "";
             const valText = p.value > 0 ? '+' + p.value : p.value;
-            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${p.seriesName}</span><span class="tt-val" style="color:${color}">${valText}</span></div>`;
+            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${rankText}${p.seriesName}</span><span class="tt-val" style="color:${color}">${valText}</span></div>`;
           }).join('');
         const hourLabel = params.length ? labels[params[0].dataIndex] : "";
         return `<div class="chart-tooltip"><div class="tt-head"><span>歌曲</span><span>${hourLabel}</span></div>${rows}</div>`;
@@ -744,7 +756,7 @@ function renderTop15(top15Records) {
       else rankHtml += ` / <span class="gray-text">-</span>`;
     }
 
-    return `<tr${isTarget ? ' class="highlight-row"' : ""}>
+    return `<tr${isTarget ? ' class="highlight-row"' : (Number(r["排名"]) >= 11 ? ' class="dim-row"' : "")}>
       <td>${rankHtml}</td>
       <td><span class="song-name">${r["歌曲名"] || "-"}</span> <span class="song-artist">- ${r["歌手"] || "-"}</span></td>
       <td class="votes">${voteText}</td>
