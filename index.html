@@ -47,20 +47,22 @@
     background: #fdfcff;
     border: 1px solid var(--primary-dark);
     border-radius: 14px;
-    padding: 14px 20px;
+    padding: 10px 22px;
     margin-bottom: 24px;
     box-shadow: 0 4px 12px rgba(106, 56, 176, 0.08);
     display: flex;
+    width: fit-content;
+    margin-left: auto;
+    margin-right: auto;
     align-items: center;
-    justify-content: space-between;
+    gap: 22px;
     font-size: 14px;
     font-weight: 400;
   }
-  .today-left { display: flex; align-items: center; gap: 16px; }
-  .today-item { display: flex; align-items: center; gap: 8px; }
+  .today-item { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
   .today-item .label { color: var(--muted); font-weight: 400; font-size: 13px; }
   .today-item .value { font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
-  .divider { color: var(--primary-dark); opacity: 0.4; font-weight: normal; margin: 0 8px; }
+  .divider { color: var(--primary-dark); opacity: 0.4; font-weight: normal; margin: 0 2px; }
   .today-right { display: flex; align-items: center; gap: 8px; color: var(--text); }
   .today-right .label { color: var(--muted); font-weight: 400; font-size: 13px; }
   .today-right .value { font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
@@ -94,6 +96,46 @@
     padding: 16px 16px 12px;
   }
 
+  .table-tabs {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: #f7f4fc;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 16px;
+    border-radius: 18px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--primary-dark); border-color: var(--primary-dark); }
+  .tab-btn.active {
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
+    color: #ffffff;
+  }
+  .tab-panel.hidden { display: none; }
+
+  .table-header-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .table-header-row .table-header {
+    padding: 0;
+    text-align: center;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
   .table-wrapper {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -125,6 +167,14 @@
   tbody tr:nth-child(even) { background: #fcfaff; }
 
   .rank { font-weight: 700; color: var(--primary-dark); }
+  .song-name { color: var(--text); font-weight: 700; }
+  .song-artist { color: var(--muted); font-weight: 400; }
+  tr.highlight-row td {
+    background: rgba(159, 104, 233, 0.14) !important;
+    font-weight: 700;
+  }
+  tr.highlight-row:hover td { background: rgba(159, 104, 233, 0.22) !important; }
+  tr.highlight-row td:first-child { box-shadow: inset 3px 0 0 var(--pink); }
   .rank-change { font-weight: 700; }
   .pink-text { color: var(--pink); font-weight: 700; }
   .gray-text { color: var(--gray); font-weight: 700; }
@@ -193,9 +243,14 @@
   @media (max-width: 600px) {
     body { padding: 20px 12px 48px; }
 
-    .today-card { flex-direction: column; align-items: stretch; padding: 14px 20px; gap: 12px; }
-    .today-left { flex-direction: column; align-items: stretch; gap: 12px; width: 100%; }
-    .today-item, .today-right { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+    .today-card {
+      width: 100%;
+      max-width: 400px;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 18px;
+      padding: 10px 16px;
+    }
     .divider { display: none; }
 
     .card { padding: 12px; }
@@ -210,6 +265,9 @@
     }
 
     .table-wrapper { margin: 0 -1px 8px; }
+
+    .table-header-row { padding: 10px 10px; }
+    .tab-btn { padding: 5px 10px; font-size: 12px; }
     table { min-width: 0; table-layout: fixed; }
     thead th { padding: 9px 6px; }
     tbody td { padding: 9px 6px; white-space: normal; word-break: break-all; }
@@ -251,32 +309,31 @@
   <div class="subtitle">《阴天也会有烦恼吗》· TF_ING穆祉丞</div>
 
   <div class="today-card">
-    <div class="today-left">
-      <div class="today-item">
-        <span class="label">今日票数涨幅</span>
-        <span class="value" id="todayVoteChange">-</span>
-      </div>
-      <span class="divider">|</span>
-      <div class="today-item">
-        <span class="label">今日排名涨幅</span>
-        <span class="value" id="todayRankChange">-</span>
-      </div>
+    <div class="today-item">
+      <span class="label">今日票数涨幅</span>
+      <span class="value" id="todayVoteChange">-</span>
     </div>
-    <div class="today-right">
-      <span class="label" id="distanceLabel">距top100票差</span>
+    <span class="divider">|</span>
+    <div class="today-item">
+      <span class="label">今日排名涨幅</span>
+      <span class="value" id="todayRankChange">-</span>
+    </div>
+    <span class="divider">|</span>
+    <div class="today-item">
+      <span class="label" id="distanceLabel">距TOP1差</span>
       <span class="value" id="todayDistanceTo100">-</span>
     </div>
   </div>
 
   <div class="tables-row">
     <div class="card table-card" style="padding: 0;">
-      <div class="table-header">前十五最新</div>
+      <div class="table-header">TOP15最新</div>
       <div class="table-wrapper">
         <table>
           <thead>
             <tr>
               <th>排名</th>
-              <th>歌曲名-歌手</th>
+              <th>歌曲-歌手</th>
               <th>票数</th>
             </tr>
           </thead>
@@ -288,8 +345,15 @@
     </div>
 
     <div class="card table-card" style="padding: 0;">
-      <div class="table-header">特定歌曲每小时 · 近15条</div>
-      <div class="table-wrapper">
+      <div class="table-header-row">
+        <div></div>
+        <div class="table-header" id="songTitle">阴天也会有烦恼吗</div>
+        <div class="table-tabs">
+          <button type="button" class="tab-btn active" data-tab="hourly">每小时</button>
+          <button type="button" class="tab-btn" data-tab="daily">每日</button>
+        </div>
+      </div>
+      <div class="table-wrapper tab-panel" id="hourlyPanel">
         <table>
           <thead>
             <tr>
@@ -303,11 +367,7 @@
           </tbody>
         </table>
       </div>
-    </div>
-
-    <div class="card table-card" style="padding: 0;">
-      <div class="table-header">特定歌曲每日 · 近15条</div>
-      <div class="table-wrapper">
+      <div class="table-wrapper tab-panel hidden" id="dailyPanel">
         <table>
           <thead>
             <tr>
@@ -427,6 +487,24 @@ function buildDailyRecords(records) {
 }
 
 let chartInstance = null;
+let top15Latest = [];
+let latestSongVotes = null;
+
+function updateDistance() {
+  const elDistance = document.getElementById("todayDistanceTo100");
+  const labelEl = document.getElementById("distanceLabel");
+  labelEl.innerText = "距第一名差";
+  elDistance.className = "value orange-text";
+
+  const top1 = top15Latest[0];
+  if (!top1 || latestSongVotes === null) {
+    elDistance.innerText = "-";
+    return;
+  }
+
+  const gap = (Number(top1["票数"]) || 0) - latestSongVotes;
+  elDistance.innerText = fmtNum(gap);
+}
 
 function renderChart(records) {
   const el = document.getElementById('trendChart');
@@ -589,6 +667,8 @@ function renderChart(records) {
 function renderTop15(top15Records) {
   const tbody = document.getElementById("top15Tbody");
   if (!top15Records || top15Records.length === 0) {
+    top15Latest = [];
+    updateDistance();
     tbody.innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
     return;
   }
@@ -596,13 +676,18 @@ function renderTop15(top15Records) {
   const latestTime = top15Records[top15Records.length - 1]["时间"];
   const latest = top15Records.filter(r => r["时间"] === latestTime);
   latest.sort((a, b) => Number(a["排名"]) - Number(b["排名"]));
+  top15Latest = latest;
+  updateDistance();
+
+  const TARGET_SONG = "阴天也会有烦恼吗";
 
   tbody.innerHTML = latest.map(r => {
     const voteRes = formatVoteChange(r["涨幅"]);
     const voteText = `${fmtNum(r["票数"])} / <span class="${voteRes.cls}">${voteRes.text}</span>`;
-    return `<tr>
+    const isTarget = (r["歌曲名"] || "").trim() === TARGET_SONG;
+    return `<tr${isTarget ? ' class="highlight-row"' : ""}>
       <td><span class="rank">${r["排名"] || "-"}</span></td>
-      <td>${r["歌曲名"] || "-"} - ${r["歌手"] || "-"}</td>
+      <td><span class="song-name">${r["歌曲名"] || "-"}</span> <span class="song-artist">- ${r["歌手"] || "-"}</span></td>
       <td class="votes">${voteText}</td>
     </tr>`;
   }).join("");
@@ -651,6 +736,8 @@ function render(records) {
   if (!records || records.length === 0) {
     document.getElementById("hourlyTbody").innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
     document.getElementById("dailyTbody").innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
+    latestSongVotes = null;
+    updateDistance();
     return;
   }
 
@@ -690,37 +777,8 @@ function render(records) {
   elRank.className = "value " + rRes.cls;
 
   const latestRecord = records[records.length - 1];
-  const prevRecord = records.length >= 2 ? records[records.length - 2] : null;
-  const elDistance = document.getElementById("todayDistanceTo100");
-  const labelEl = document.getElementById("distanceLabel");
-  const distanceTo100 = latestRecord["距上一名票数差"];
-  const latestRank = Number(latestRecord["排名"]) || 0;
-  const isInsideTop100 = latestRank > 0 && latestRank <= 100;
-
-  if (distanceTo100 !== undefined && distanceTo100 !== null && distanceTo100 !== "") {
-    const rawCurr = Number(distanceTo100);
-    const currVal = isInsideTop100 ? Math.abs(rawCurr) : rawCurr;
-
-    let diffText = "";
-    if (prevRecord && prevRecord["距上一名票数差"] !== undefined && prevRecord["距上一名票数差"] !== null && prevRecord["距上一名票数差"] !== "") {
-      const rawPrev = Number(prevRecord["距上一名票数差"]);
-      const prevVal = isInsideTop100 ? Math.abs(rawPrev) : rawPrev;
-      const diff = currVal - prevVal;
-      if (diff > 0) { diffText = ` (+${diff})`; }
-      else if (diff < 0) { diffText = ` (${diff})`; }
-      else { diffText = " (0)"; }
-    } else {
-      diffText = " (-)";
-    }
-
-    labelEl.innerText = isInsideTop100 ? "与上一名票差" : "距上一名票差";
-    elDistance.innerText = `${fmtNum(currVal)}${diffText}`;
-    elDistance.className = "value orange-text";
-  } else {
-    labelEl.innerText = "距上一名票差";
-    elDistance.innerText = "-";
-    elDistance.className = "value orange-text";
-  }
+  latestSongVotes = Number(latestRecord["票数"]) || 0;
+  updateDistance();
 
   renderHourly(records);
 
@@ -773,6 +831,16 @@ fetch(CSV_FILE)
     console.error(err);
     render([]);
   });
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll(".tab-panel").forEach(p => {
+      p.classList.toggle("hidden", p.id !== `${btn.dataset.tab}Panel`);
+    });
+  });
+});
 
 loadTop15();
 </script>
