@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>mzc051-年度记忆歌曲</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+  :root {
+    --primary: #9f68e9;
+    --primary-dark: #6a38b0;
+    --bg: #f7f4fc;
+    --text: #2c1a4a;
+    --muted: #7a6a92;
+    --border: #e6def5;
+    --pink: #e94e9b;
+    --gray: #999999;
+    --orange: #ff7e00;
+    --green: #2e9e5b;
+    --theme: #AE72FF;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    font-family: -apple-system, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    padding: 32px 16px 64px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: 28px;
+    color: var(--primary-dark);
+    letter-spacing: 1px;
+    text-align: center;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+
+  .today-card {
+    background: #fdfcff;
+    border: 1px solid var(--primary-dark);
+    border-radius: 14px;
+    padding: 14px 20px;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 12px rgba(106, 56, 176, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .today-left { display: flex; align-items: center; gap: 16px; }
+  .today-item { display: flex; align-items: center; gap: 8px; }
+  .today-item .label { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .today-item .value { font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
+  .divider { color: var(--primary-dark); opacity: 0.4; font-weight: normal; margin: 0 8px; }
+  .today-right { display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .today-right .label { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .today-right .value { font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
+
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 6px 18px rgba(106, 56, 176, 0.06);
+    margin-bottom: 24px;
+    overflow: visible;
+  }
+
+  .tables-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .tables-row .table-card {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+
+  .table-header {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--primary-dark);
+    text-align: center;
+    padding: 16px 16px 12px;
+  }
+
+  .table-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overflow: hidden;
+    margin: 0 -1px 10px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    min-width: 400px;
+    border: 1px solid var(--border);
+  }
+  thead th {
+    background: var(--primary-dark);
+    color: #ffffff;
+    font-weight: 600;
+    text-align: left;
+    padding: 11px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 10px 12px;
+    border-top: 1px solid #f0eaf9;
+    white-space: nowrap;
+  }
+  tbody tr:nth-child(even) { background: #fcfaff; }
+
+  .rank { font-weight: 700; color: var(--primary-dark); }
+  .rank-change { font-weight: 700; }
+  .pink-text { color: var(--pink); font-weight: 700; }
+  .gray-text { color: var(--gray); font-weight: 700; }
+  .green-text { color: var(--green); font-weight: 700; }
+  .orange-text { color: var(--orange); font-weight: 800; }
+  .votes { font-variant-numeric: tabular-nums; }
+  .change { font-variant-numeric: tabular-nums; }
+  .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
+
+  .chart-header {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--primary-dark);
+    margin-bottom: 16px;
+    padding-left: 8px;
+    text-align: center;
+  }
+  .chart-container {
+    position: relative;
+    height: 320px;
+    width: 100%;
+  }
+
+  .chart-tooltip {
+    font-family: -apple-system, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    color: #2c1a4a;
+    min-width: 180px;
+  }
+  .chart-tooltip .tt-head {
+    display: flex;
+    color: #999;
+    font-size: 12px;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid #f0eaf9;
+  }
+  .chart-tooltip .tt-head span:first-child { width: 96px; }
+  .chart-tooltip .tt-head span:last-child { flex: 1; text-align: right; }
+  .chart-tooltip .tt-row {
+    display: flex;
+    align-items: center;
+    padding: 3px 0;
+  }
+  .chart-tooltip .tt-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 8px; flex-shrink: 0;
+  }
+  .chart-tooltip .tt-date { width: 96px; }
+  .chart-tooltip .tt-val { flex: 1; text-align: right; font-weight: 600; }
+
+  .watermark {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    user-select: none;
+    z-index: 9999;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='120'><text x='20' y='70' font-size='28' font-weight='900' fill='rgba(106,56,176,0.10)' transform='rotate(-25 100 60)'>mzc051</text></svg>");
+    background-repeat: repeat;
+    background-size: 240px 160px;
+  }
+
+  @media (max-width: 600px) {
+    body { padding: 20px 12px 48px; }
+
+    .today-card { flex-direction: column; align-items: stretch; padding: 14px 20px; gap: 12px; }
+    .today-left { flex-direction: column; align-items: stretch; gap: 12px; width: 100%; }
+    .today-item, .today-right { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+    .divider { display: none; }
+
+    .card { padding: 12px; }
+
+    .tables-row {
+      flex-direction: column;
+      gap: 16px;
+    }
+    .tables-row .table-card {
+      flex: 1 1 auto;
+      width: 100%;
+    }
+
+    .table-wrapper { margin: 0 -1px 8px; }
+    table { min-width: 0; table-layout: fixed; }
+    thead th { padding: 9px 6px; }
+    tbody td { padding: 9px 6px; white-space: normal; word-break: break-all; }
+
+    thead th:nth-child(1), tbody td:nth-child(1) { white-space: nowrap; }
+
+    .table-card:nth-of-type(1) thead th:nth-child(1),
+    .table-card:nth-of-type(1) tbody td:nth-child(1) { width: 16%; }
+    .table-card:nth-of-type(1) thead th:nth-child(2),
+    .table-card:nth-of-type(1) tbody td:nth-child(2) { width: 52%; }
+    .table-card:nth-of-type(1) thead th:nth-child(3),
+    .table-card:nth-of-type(1) tbody td:nth-child(3) { width: 32%; }
+
+    .table-card:nth-of-type(2) thead th:nth-child(1),
+    .table-card:nth-of-type(2) tbody td:nth-child(1) { width: 30%; }
+    .table-card:nth-of-type(2) thead th:nth-child(2),
+    .table-card:nth-of-type(2) tbody td:nth-child(2) { width: 22%; }
+    .table-card:nth-of-type(2) thead th:nth-child(3),
+    .table-card:nth-of-type(2) tbody td:nth-child(3) { width: 48%; }
+
+    .table-card:nth-of-type(3) thead th:nth-child(1),
+    .table-card:nth-of-type(3) tbody td:nth-child(1) { width: 30%; }
+    .table-card:nth-of-type(3) thead th:nth-child(2),
+    .table-card:nth-of-type(3) tbody td:nth-child(2) { width: 22%; }
+    .table-card:nth-of-type(3) thead th:nth-child(3),
+    .table-card:nth-of-type(3) tbody td:nth-child(3) { width: 48%; }
+
+    .chart-container { height: 260px; }
+
+    .watermark {
+      background-size: 200px 140px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>mzc051</h1>
+  <div class="subtitle">《阴天也会有烦恼吗》· TF_ING穆祉丞</div>
+
+  <div class="today-card">
+    <div class="today-left">
+      <div class="today-item">
+        <span class="label">今日票数涨幅</span>
+        <span class="value" id="todayVoteChange">-</span>
+      </div>
+      <span class="divider">|</span>
+      <div class="today-item">
+        <span class="label">今日排名涨幅</span>
+        <span class="value" id="todayRankChange">-</span>
+      </div>
+    </div>
+    <div class="today-right">
+      <span class="label" id="distanceLabel">距top100票差</span>
+      <span class="value" id="todayDistanceTo100">-</span>
+    </div>
+  </div>
+
+  <div class="tables-row">
+    <div class="card table-card" style="padding: 0;">
+      <div class="table-header">前十五最新</div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>排名</th>
+              <th>歌曲名-歌手</th>
+              <th>票数</th>
+            </tr>
+          </thead>
+          <tbody id="top15Tbody">
+            <tr><td colspan="3" class="empty">加载中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card table-card" style="padding: 0;">
+      <div class="table-header">特定歌曲每小时 · 近15条</div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>排名</th>
+              <th>票数</th>
+            </tr>
+          </thead>
+          <tbody id="hourlyTbody">
+            <tr><td colspan="3" class="empty">加载中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card table-card" style="padding: 0;">
+      <div class="table-header">特定歌曲每日</div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>排名</th>
+              <th>票数</th>
+            </tr>
+          </thead>
+          <tbody id="dailyTbody">
+            <tr><td colspan="3" class="empty">加载中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="chart-header">票数涨幅</div>
+    <div class="chart-container" id="trendChart"></div>
+  </div>
+</div>
+
+<div class="watermark"></div>
+
+<script>
+const CSV_FILE = "song_rank_history.csv";
+const TOP15_CSV_FILE = "top15_history.csv";
+
+function parseCSV(text) {
+  const rows = [];
+  let row = [], cell = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i++; }
+        else inQuotes = false;
+      } else cell += ch;
+    } else {
+      if (ch === '"') inQuotes = true;
+      else if (ch === ',') { row.push(cell); cell = ""; }
+      else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ""; }
+      else if (ch === '\r') { }
+      else cell += ch;
+    }
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.length && r.some(c => c.trim() !== ""));
+}
+
+function getLocalDateStr(d) {
+  const date = d || new Date();
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function formatVoteChange(n, defaultVal = "-") {
+  if (n === undefined || n === null || n === "") return { text: defaultVal, cls: "gray-text" };
+  const num = Number(n);
+  if (isNaN(num) || num === 0) return { text: "0", cls: "gray-text" };
+  return { text: num > 0 ? `+${num}` : `${num}`, cls: "pink-text" };
+}
+
+function formatRankChange(n, defaultVal = "-") {
+  if (n === undefined || n === null || n === "") return { text: defaultVal, cls: "gray-text" };
+  const num = Number(n);
+  if (isNaN(num) || num === 0) return { text: "0", cls: "gray-text" };
+  return { text: num > 0 ? `+${num}` : `${num}`, cls: num > 0 ? "pink-text" : "green-text" };
+}
+
+function fmtNum(n) {
+  if (n === undefined || n === null || n === "") return "-";
+  return Number(n).toLocaleString("zh-CN");
+}
+
+function buildDailyRecords(records) {
+  const byDate = {};
+  records.forEach(r => {
+    const date = r["时间"].split(" ")[0];
+    if (!byDate[date]) byDate[date] = [];
+    byDate[date].push(r);
+  });
+
+  const dates = Object.keys(byDate).sort();
+  const daily = [];
+
+  dates.forEach((date, i) => {
+    const list = byDate[date].slice().sort((a, b) => a["时间"].localeCompare(b["时间"]));
+    if (list.length === 0) return;
+
+    let start = list.find(r => r["时间"].startsWith(date + " 00:00"));
+    if (!start) start = list[0];
+
+    let end = null;
+    const nextDate = dates[i + 1];
+    if (nextDate) {
+      const nextList = byDate[nextDate];
+      end = nextList.find(r => r["时间"].startsWith(nextDate + " 00:00")) || null;
+    }
+    if (!end) end = list[list.length - 1];
+
+    const voteDiff = (Number(end["票数"]) || 0) - (Number(start["票数"]) || 0);
+    const rankDiff = (Number(start["排名"]) || 0) - (Number(end["排名"]) || 0);
+
+    daily.push({
+      date,
+      totalVotes: Number(end["票数"]) || 0,
+      totalRank: Number(end["排名"]) || 0,
+      voteDiff,
+      rankDiff
+    });
+  });
+
+  return daily;
+}
+
+let chartInstance = null;
+
+function renderChart(records) {
+  const el = document.getElementById('trendChart');
+  if (chartInstance) chartInstance.dispose();
+  chartInstance = echarts.init(el);
+
+  const labels = Array.from({length: 25}, (_, i) => `${i}:00`);
+
+  const byDate = {};
+  records.forEach(r => {
+    const date = r["时间"].split(" ")[0];
+    const hour = parseInt(r["时间"].split(" ")[1].split(":")[0], 10);
+    if (!byDate[date]) byDate[date] = {};
+    const val = r["涨幅"];
+    if (val !== undefined && val !== null && val !== "") {
+      byDate[date][hour] = Number(val);
+    }
+  });
+
+  const dates = Object.keys(byDate).sort().slice(-7);
+  const todayStr = getLocalDateStr();
+  const yesterday = getLocalDateStr(new Date(Date.now() - 86400000));
+  const series = [];
+  const seriesColorMap = {};
+
+  const grayDates = dates.filter(d => d !== todayStr && d !== yesterday).sort();
+  const orderedDates = [...grayDates, yesterday, todayStr].filter(d => byDate[d]);
+
+  orderedDates.forEach((date) => {
+    const hourData = byDate[date];
+    const data = [];
+    for (let h = 0; h <= 24; h++) {
+      data.push(hourData[h] !== undefined ? hourData[h] : null);
+    }
+
+    let lineColor = "#c8c8c8";
+    let lineWidth = 1;
+    let lineType = 'solid';
+    let z = 1;
+
+    if (date === todayStr) {
+      lineColor = "#e94e9b"; lineWidth = 1.6; lineType = 'solid'; z = 10;
+    } else if (date === yesterday) {
+      lineColor = "#cfacff"; lineWidth = 1.2; lineType = 'solid'; z = 5;
+    }
+
+    const labelDate = date.substring(5);
+    seriesColorMap[labelDate] = lineColor;
+    series.push({
+      name: labelDate,
+      type: 'line',
+      data: data,
+      smooth: false,
+      connectNulls: false,
+      showSymbol: true,
+      symbol: 'circle',
+      symbolSize: 3,
+      z: z,
+      itemStyle: { color: lineColor, borderWidth: 0 },
+      lineStyle: { color: lineColor, width: lineWidth, type: lineType }
+    });
+  });
+
+  const otherLegendName = "近7日";
+  const placeholderSeries = {
+    name: otherLegendName,
+    type: 'line',
+    data: [],
+    showSymbol: false,
+    itemStyle: { color: "#c8c8c8", borderWidth: 0 },
+    lineStyle: { color: "#c8c8c8", width: 1, type: 'solid' },
+    z: 0
+  };
+
+  const legendData = [];
+  if (todayStr && byDate[todayStr]) legendData.push(todayStr.substring(5));
+  if (yesterday && byDate[yesterday]) legendData.push(yesterday.substring(5));
+  legendData.push(otherLegendName);
+
+  const option = {
+    tooltip: {
+      trigger: 'axis',
+      confine: false,
+      backgroundColor: '#ffffff',
+      borderColor: '#e6def5',
+      borderWidth: 1,
+      padding: 10,
+      textStyle: { color: '#2c1a4a', fontSize: 13 },
+      extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px; z-index: 99999;',
+      formatter: function(params) {
+        const realParams = params.filter(p => p.seriesName !== otherLegendName);
+        const sorted = realParams.slice().sort((a, b) => {
+          return b.seriesName.localeCompare(a.seriesName);
+        });
+        let html = '<div class="chart-tooltip">';
+        html += '<div class="tt-head"><span>时间</span><span>涨幅</span></div>';
+        sorted.forEach(p => {
+          const val = p.value;
+          const color = seriesColorMap[p.seriesName] || '#999999';
+          const valText = (val === null || val === undefined) ? '-' : (val > 0 ? '+' + val : val);
+          const hourLabel = labels[p.dataIndex];
+          const timeText = `${p.seriesName} ${hourLabel}`;
+          html += '<div class="tt-row">';
+          html += `<span class="tt-dot" style="background:${color}"></span>`;
+          html += `<span class="tt-date">${timeText}</span>`;
+          html += `<span class="tt-val" style="color:${color}">${valText}</span>`;
+          html += '</div>';
+        });
+        html += '</div>';
+        return html;
+      }
+    },
+    legend: {
+      data: legendData,
+      top: 0,
+      left: 'center',
+      icon: 'circle',
+      itemWidth: 8,
+      itemHeight: 8,
+      itemGap: 16,
+      textStyle: { fontSize: 12, color: '#2c1a4a' }
+    },
+    grid: {
+      left: 48,
+      right: 24,
+      top: 48,
+      bottom: 32
+    },
+    xAxis: {
+      type: 'category',
+      data: labels,
+      boundaryGap: false,
+      axisLine: { lineStyle: { color: '#e6def5' } },
+      axisTick: { show: false },
+      axisLabel: {
+        color: '#7a6a92',
+        fontSize: 12,
+        interval: function(index) { return index % 3 === 0 || index === 24; }
+      },
+      splitLine: { show: false }
+    },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: {
+        color: '#7a6a92',
+        fontSize: 12,
+        formatter: function(value) { return value < 0 ? 0 : value.toLocaleString('zh-CN'); }
+      },
+      splitLine: { lineStyle: { color: '#f0eaf9' } }
+    },
+    series: [...series, placeholderSeries]
+  };
+
+  chartInstance.setOption(option);
+}
+
+function renderTop15(top15Records) {
+  const tbody = document.getElementById("top15Tbody");
+  if (!top15Records || top15Records.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
+    return;
+  }
+
+  // 取最新一次快照（同一时间戳）
+  const latestTime = top15Records[top15Records.length - 1]["时间"];
+  const latest = top15Records.filter(r => r["时间"] === latestTime);
+  latest.sort((a, b) => Number(a["排名"]) - Number(b["排名"]));
+
+  tbody.innerHTML = latest.map(r => {
+    const voteRes = formatVoteChange(r["涨幅"]);
+    const voteText = `${fmtNum(r["票数"])} / <span class="${voteRes.cls}">${voteRes.text}</span>`;
+    return `<tr>
+      <td><span class="rank">${r["排名"] || "-"}</span></td>
+      <td>${r["歌曲名"] || "-"} - ${r["歌手"] || "-"}</td>
+      <td class="votes">${voteText}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderHourly(records) {
+  const tbody = document.getElementById("hourlyTbody");
+  if (!records || records.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
+    return;
+  }
+
+  const rowsDesc = [...records].reverse().slice(0, 15);
+  tbody.innerHTML = rowsDesc.map(r => {
+    const voteRes = formatVoteChange(r["涨幅"]);
+    const timeStr = r["时间"] ? r["时间"].substring(5, 16) : "-";
+    const voteText = `${fmtNum(r["票数"])} / <span class="${voteRes.cls}">${voteRes.text}</span>`;
+    return `<tr>
+      <td>${timeStr}</td>
+      <td><span class="rank">${r["排名"] || "-"}</span></td>
+      <td class="votes">${voteText}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderDaily(daily) {
+  const tbody = document.getElementById("dailyTbody");
+  if (!daily || daily.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
+    return;
+  }
+
+  const rowsDesc = [...daily].reverse().slice(0, 15);
+  tbody.innerHTML = rowsDesc.map(d => {
+    const voteRes = formatVoteChange(d.voteDiff);
+    const voteText = `${fmtNum(d.totalVotes)} / <span class="${voteRes.cls}">${voteRes.text}</span>`;
+    return `<tr>
+      <td>${d.date.substring(5)}</td>
+      <td><span class="rank">${d.totalRank || "-"}</span></td>
+      <td class="votes">${voteText}</td>
+    </tr>`;
+  }).join("");
+}
+
+function render(records) {
+  if (!records || records.length === 0) {
+    document.getElementById("hourlyTbody").innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
+    document.getElementById("dailyTbody").innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
+    return;
+  }
+
+  records.sort((a, b) => a["时间"].localeCompare(b["时间"]));
+
+  const todayStr = getLocalDateStr();
+  let todayRecords = records.filter(r => r["时间"].startsWith(todayStr));
+  if (todayRecords.length === 0) {
+    const lastDate = records[records.length - 1]["时间"].split(" ")[0];
+    todayRecords = records.filter(r => r["时间"].startsWith(lastDate));
+  }
+
+  let todayVoteChange = 0;
+  let todayRankChange = 0;
+
+  if (todayRecords.length >= 2) {
+    const first = todayRecords[0];
+    const last = todayRecords[todayRecords.length - 1];
+    todayVoteChange = (Number(last["票数"]) || 0) - (Number(first["票数"]) || 0);
+    todayRankChange = (Number(first["排名"]) || 0) - (Number(last["排名"]) || 0);
+  } else if (records.length >= 2) {
+    const last = records[records.length - 1];
+    const prev = records[records.length - 2];
+    todayVoteChange = (Number(last["票数"]) || 0) - (Number(prev["票数"]) || 0);
+    todayRankChange = (Number(prev["排名"]) || 0) - (Number(last["排名"]) || 0);
+  }
+
+  const vRes = formatVoteChange(todayVoteChange);
+  const rRes = formatRankChange(todayRankChange);
+
+  const elVote = document.getElementById("todayVoteChange");
+  elVote.innerText = vRes.text;
+  elVote.className = "value " + vRes.cls;
+
+  const elRank = document.getElementById("todayRankChange");
+  elRank.innerText = rRes.text;
+  elRank.className = "value " + rRes.cls;
+
+  const latestRecord = records[records.length - 1];
+  const prevRecord = records.length >= 2 ? records[records.length - 2] : null;
+  const elDistance = document.getElementById("todayDistanceTo100");
+  const labelEl = document.getElementById("distanceLabel");
+  const distanceTo100 = latestRecord["距上一名票数差"];
+  const latestRank = Number(latestRecord["排名"]) || 0;
+  const isInsideTop100 = latestRank > 0 && latestRank <= 100;
+
+  if (distanceTo100 !== undefined && distanceTo100 !== null && distanceTo100 !== "") {
+    const rawCurr = Number(distanceTo100);
+    const currVal = isInsideTop100 ? Math.abs(rawCurr) : rawCurr;
+
+    let diffText = "";
+    if (prevRecord && prevRecord["距上一名票数差"] !== undefined && prevRecord["距上一名票数差"] !== null && prevRecord["距上一名票数差"] !== "") {
+      const rawPrev = Number(prevRecord["距上一名票数差"]);
+      const prevVal = isInsideTop100 ? Math.abs(rawPrev) : rawPrev;
+      const diff = currVal - prevVal;
+      if (diff > 0) { diffText = ` (+${diff})`; }
+      else if (diff < 0) { diffText = ` (${diff})`; }
+      else { diffText = " (0)"; }
+    } else {
+      diffText = " (-)";
+    }
+
+    labelEl.innerText = isInsideTop100 ? "与上一名票差" : "距上一名票差";
+    elDistance.innerText = `${fmtNum(currVal)}${diffText}`;
+    elDistance.className = "value orange-text";
+  } else {
+    labelEl.innerText = "距上一名票差";
+    elDistance.innerText = "-";
+    elDistance.className = "value orange-text";
+  }
+
+  renderHourly(records);
+
+  const daily = buildDailyRecords(records);
+  renderDaily(daily);
+
+  renderChart(records);
+}
+
+function loadTop15() {
+  fetch(TOP15_CSV_FILE)
+    .then(res => {
+      if (!res.ok) throw new Error("top15 CSV 不存在");
+      return res.text();
+    })
+    .then(text => {
+      const rows = parseCSV(text);
+      if (rows.length < 2) throw new Error("top15 CSV 无数据");
+      const headers = rows[0].map(h => h.trim());
+      const records = rows.slice(1).map(r => {
+        const obj = {};
+        headers.forEach((h, i) => obj[h] = (r[i] || "").trim());
+        return obj;
+      }).filter(r => r["时间"]);
+      renderTop15(records);
+    })
+    .catch(err => {
+      console.error(err);
+      renderTop15([]);
+    });
+}
+
+fetch(CSV_FILE)
+  .then(res => {
+    if (!res.ok) throw new Error("CSV 不存在");
+    return res.text();
+  })
+  .then(text => {
+    const rows = parseCSV(text);
+    if (rows.length < 2) throw new Error("CSV 无数据");
+    const headers = rows[0].map(h => h.trim());
+    const records = rows.slice(1).map(r => {
+      const obj = {};
+      headers.forEach((h, i) => obj[h] = (r[i] || "").trim());
+      return obj;
+    }).filter(r => r["时间"]);
+    render(records);
+  })
+  .catch((err) => {
+    console.error(err);
+    render([]);
+  });
+
+loadTop15();
+</script>
+</body>
+</html>
