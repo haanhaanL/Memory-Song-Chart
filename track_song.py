@@ -36,7 +36,7 @@ def zzc_sign(payload: str | bytes) -> str:
 
 # ================= 核心抓取逻辑 =================
 def fetch_current_data():
-    """直接调用接口获取榜单数据（前15名 + 目标歌曲 + 第100名 + 上一名）"""
+    """直接调用接口获取榜单数据（前15名 + 目标歌曲 + 上一名）"""
     print("正在请求接口...")
     
     payload_dict = {
@@ -80,7 +80,6 @@ def fetch_current_data():
     
     current_rank = None
     current_votes = None
-    rank_100_votes = None
     prev_rank_votes = None
     top_list = []
 
@@ -88,8 +87,8 @@ def fetch_current_data():
         rank = item.get("rank")
         name = item.get("name", "")
         score = item.get("score")
-        singers = item.get("singers", [])
-        singer_names = " / ".join(s.get("name", "") for s in singers) if singers else ""
+        singers = item.get("singers", "")
+        singer_names = singers.replace(",", " / ") if isinstance(singers, str) else ""
         
         if rank is not None and rank <= TOP_N:
             top_list.append({
@@ -102,35 +101,35 @@ def fetch_current_data():
         if SONG_NAME in name:
             current_rank = rank
             current_votes = score
-        
-        if rank == 100:
-            rank_100_votes = score
 
     top_list.sort(key=lambda x: x["rank"])
 
     if current_rank is None or current_votes is None:
         raise Exception(f"在榜单中未找到《{SONG_NAME}》")
-        
-    if rank_100_votes is None:
-        raise Exception("在榜单中未找到第 100 名的数据")
 
-    # 查找目标歌曲的上一名票数
+    # 查找目标歌曲的上一名票数（处理并列排名：取 rank < current_rank 中最大的 rank）
     if current_rank == 1:
         prev_rank_votes = current_votes  # 第1名，差值为0
     else:
-        for item in song_list:
-            if item.get("rank") == current_rank - 1:
-                prev_rank_votes = item.get("score")
-                break
+        prev_candidates = [
+            item for item in song_list
+            if item.get("rank") is not None and item.get("rank") < current_rank
+        ]
+        if prev_candidates:
+            max_prev_rank = max(item["rank"] for item in prev_candidates)
+            prev_items = [item for item in prev_candidates if item["rank"] == max_prev_rank]
+            prev_rank_votes = max(item.get("score", 0) for item in prev_items)
+        else:
+            prev_rank_votes = current_votes
 
     print(f"找到歌曲！排名: {current_rank}, 票数: {current_votes}")
-    print(f"上一名票数: {prev_rank_votes}, 第 100 名票数: {rank_100_votes}")
+    print(f"上一名票数: {prev_rank_votes}")
     print(f"\n===== 前 {TOP_N} 名 =====")
     for t in top_list:
         print(f"  #{t['rank']:>2}  {t['name']} - {t['singer']}  票数: {t['score']}")
     print("=" * 30)
     
-    return int(current_rank), int(current_votes), int(rank_100_votes), int(prev_rank_votes), top_list
+    return int(current_rank), int(current_votes), int(prev_rank_votes), top_list
 
 # ================= 数据对比与保存 =================
 def get_history_records():
@@ -189,10 +188,9 @@ def main():
     print(f"开始获取《{SONG_NAME}》的数据...")
     
     try:
-        current_rank, current_votes, rank_100_votes, prev_rank_votes, top_list = fetch_current_data()
+        current_rank, current_votes, prev_rank_votes, top_list = fetch_current_data()
         
         now = datetime.now(BJ_TZ)
-        today_str = now.strftime('%Y-%m-%d')
         now_str = now.strftime('%Y-%m-%d %H:%M:%S')
         print(f"记录时间: {now_str}")
     except Exception as e:
