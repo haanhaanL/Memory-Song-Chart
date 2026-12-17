@@ -43,6 +43,13 @@
     text-align: center;
   }
 
+  .update-time {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+
   .today-card {
     background: #fdfcff;
     border: 1px solid var(--primary-dark);
@@ -332,6 +339,8 @@
 <div class="wrap">
   <h1>mzc051</h1>
   <div class="subtitle">《阴天也会有烦恼吗》· TF_ING穆祉丞</div>
+
+  <div class="update-time">数据最后更新时间：<span id="updateTime">-</span></div>
 
   <div class="today-card">
     <div class="today-item">
@@ -790,6 +799,10 @@ function render(records) {
 
   const latestRecord = records[records.length - 1];
   latestSongVotes = Number(latestRecord["票数"]) || 0;
+
+  const elUpdate = document.getElementById("updateTime");
+  if (elUpdate) elUpdate.innerText = latestRecord["时间"];
+
   updateDistance();
 
   renderHourly(records);
