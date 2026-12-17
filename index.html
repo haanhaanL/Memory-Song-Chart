@@ -192,6 +192,26 @@
     padding-left: 8px;
     text-align: center;
   }
+  .chart-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+    margin-bottom: 12px;
+  }
+  .chart-header-row .chart-header {
+    margin-bottom: 0;
+    padding-left: 2px;
+  }
+  .chart-date {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: var(--text);
+    background: #f7f4fc;
+    font-family: inherit;
+  }
   .chart-container {
     position: relative;
     height: 320px;
@@ -212,7 +232,7 @@
     margin-bottom: 6px;
     border-bottom: 1px solid #f0eaf9;
   }
-  .chart-tooltip .tt-head span:first-child { width: 96px; }
+  .chart-tooltip .tt-head span:first-child { flex: 1; }
   .chart-tooltip .tt-head span:last-child { flex: 1; text-align: right; }
   .chart-tooltip .tt-row {
     display: flex;
@@ -223,7 +243,13 @@
     width: 8px; height: 8px; border-radius: 50%;
     margin-right: 8px; flex-shrink: 0;
   }
-  .chart-tooltip .tt-date { width: 96px; }
+  .chart-tooltip .tt-date {
+    flex: 1;
+    padding-right: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .chart-tooltip .tt-val { flex: 1; text-align: right; font-weight: 600; }
 
   .watermark {
@@ -275,27 +301,26 @@
     thead th:nth-child(1), tbody td:nth-child(1) { white-space: nowrap; }
 
     .table-card:nth-of-type(1) thead th:nth-child(1),
-    .table-card:nth-of-type(1) tbody td:nth-child(1) { width: 16%; }
+    .table-card:nth-of-type(1) tbody td:nth-child(1) { width: 10%; }
     .table-card:nth-of-type(1) thead th:nth-child(2),
-    .table-card:nth-of-type(1) tbody td:nth-child(2) { width: 52%; }
+    .table-card:nth-of-type(1) tbody td:nth-child(2) { width: 40%; }
     .table-card:nth-of-type(1) thead th:nth-child(3),
-    .table-card:nth-of-type(1) tbody td:nth-child(3) { width: 32%; }
+    .table-card:nth-of-type(1) tbody td:nth-child(3) { width: 28%; }
+    .table-card:nth-of-type(1) thead th:nth-child(4),
+    .table-card:nth-of-type(1) tbody td:nth-child(4) { width: 22%; }
 
     .table-card:nth-of-type(2) thead th:nth-child(1),
-    .table-card:nth-of-type(2) tbody td:nth-child(1) { width: 30%; }
+    .table-card:nth-of-type(2) tbody td:nth-child(1) { width: 26%; }
     .table-card:nth-of-type(2) thead th:nth-child(2),
-    .table-card:nth-of-type(2) tbody td:nth-child(2) { width: 22%; }
+    .table-card:nth-of-type(2) tbody td:nth-child(2) { width: 14%; }
     .table-card:nth-of-type(2) thead th:nth-child(3),
-    .table-card:nth-of-type(2) tbody td:nth-child(3) { width: 48%; }
-
-    .table-card:nth-of-type(3) thead th:nth-child(1),
-    .table-card:nth-of-type(3) tbody td:nth-child(1) { width: 30%; }
-    .table-card:nth-of-type(3) thead th:nth-child(2),
-    .table-card:nth-of-type(3) tbody td:nth-child(2) { width: 22%; }
-    .table-card:nth-of-type(3) thead th:nth-child(3),
-    .table-card:nth-of-type(3) tbody td:nth-child(3) { width: 48%; }
+    .table-card:nth-of-type(2) tbody td:nth-child(3) { width: 32%; }
+    .table-card:nth-of-type(2) thead th:nth-child(4),
+    .table-card:nth-of-type(2) tbody td:nth-child(4) { width: 28%; }
 
     .chart-container { height: 260px; }
+    .chart-header-row { flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .chart-date { padding: 4px 8px; font-size: 12px; }
 
     .watermark {
       background-size: 200px 140px;
@@ -320,14 +345,14 @@
     </div>
     <span class="divider">|</span>
     <div class="today-item">
-      <span class="label" id="distanceLabel">距TOP1差</span>
+      <span class="label" id="distanceLabel">距TOP1</span>
       <span class="value" id="todayDistanceTo100">-</span>
     </div>
   </div>
 
   <div class="tables-row">
     <div class="card table-card" style="padding: 0;">
-      <div class="table-header">TOP15最新</div>
+      <div class="table-header">TOP15 · 最新</div>
       <div class="table-wrapper">
         <table>
           <thead>
@@ -335,10 +360,11 @@
               <th>排名</th>
               <th>歌曲-歌手</th>
               <th>票数</th>
+              <th>票差</th>
             </tr>
           </thead>
           <tbody id="top15Tbody">
-            <tr><td colspan="3" class="empty">加载中...</td></tr>
+            <tr><td colspan="4" class="empty">加载中...</td></tr>
           </tbody>
         </table>
       </div>
@@ -360,10 +386,11 @@
               <th>时间</th>
               <th>排名</th>
               <th>票数</th>
+              <th>票差</th>
             </tr>
           </thead>
           <tbody id="hourlyTbody">
-            <tr><td colspan="3" class="empty">加载中...</td></tr>
+            <tr><td colspan="4" class="empty">加载中...</td></tr>
           </tbody>
         </table>
       </div>
@@ -374,10 +401,11 @@
               <th>时间</th>
               <th>排名</th>
               <th>票数</th>
+              <th>票差</th>
             </tr>
           </thead>
           <tbody id="dailyTbody">
-            <tr><td colspan="3" class="empty">加载中...</td></tr>
+            <tr><td colspan="4" class="empty">加载中...</td></tr>
           </tbody>
         </table>
       </div>
@@ -385,7 +413,10 @@
   </div>
 
   <div class="card">
-    <div class="chart-header">票数涨幅</div>
+    <div class="chart-header-row">
+      <div class="chart-header">Top15涨幅</div>
+      <input type="date" id="chartDate" class="chart-date">
+    </div>
     <div class="chart-container" id="trendChart"></div>
   </div>
 </div>
@@ -395,6 +426,7 @@
 <script>
 const CSV_FILE = "song_rank_history.csv";
 const TOP15_CSV_FILE = "top15_history.csv";
+const TARGET_SONG = "阴天也会有烦恼吗";
 
 function parseCSV(text) {
   const rows = [];
@@ -479,7 +511,8 @@ function buildDailyRecords(records) {
       totalVotes: Number(end["票数"]) || 0,
       totalRank: Number(end["排名"]) || 0,
       voteDiff,
-      rankDiff
+      rankDiff,
+      distToPrev: end["距上一名票数差"]
     });
   });
 
@@ -488,6 +521,7 @@ function buildDailyRecords(records) {
 
 let chartInstance = null;
 let top15Latest = [];
+let top15All = [];
 let latestSongVotes = null;
 
 function updateDistance() {
@@ -506,85 +540,46 @@ function updateDistance() {
   elDistance.innerText = fmtNum(gap);
 }
 
-function renderChart(records) {
+const LINE_GRAY = "#c8c8c8";
+const LINE_PINK = "#e94e9b";
+
+function renderChart(dateStr) {
   const el = document.getElementById('trendChart');
   if (chartInstance) chartInstance.dispose();
   chartInstance = echarts.init(el);
 
   const labels = Array.from({length: 25}, (_, i) => `${i}:00`);
 
-  const byDate = {};
-  records.forEach(r => {
-    const date = r["时间"].split(" ")[0];
+  const bySong = {};
+  top15All.filter(r => r["时间"].startsWith(dateStr)).forEach(r => {
+    const song = (r["歌曲名"] || "-").trim();
     const hour = parseInt(r["时间"].split(" ")[1].split(":")[0], 10);
-    if (!byDate[date]) byDate[date] = {};
+    if (!bySong[song]) bySong[song] = {};
     const val = r["涨幅"];
     if (val !== undefined && val !== null && val !== "") {
-      byDate[date][hour] = Number(val);
+      bySong[song][hour] = Number(val);
     }
   });
 
-  const dates = Object.keys(byDate).sort().slice(-7);
-  const todayStr = getLocalDateStr();
-  const yesterday = getLocalDateStr(new Date(Date.now() - 86400000));
-  const series = [];
-  const seriesColorMap = {};
-
-  const grayDates = dates.filter(d => d !== todayStr && d !== yesterday).sort();
-  const orderedDates = [...grayDates, yesterday, todayStr].filter(d => byDate[d]);
-
-  orderedDates.forEach((date) => {
-    const hourData = byDate[date];
+  const series = Object.keys(bySong).map(song => {
     const data = [];
     for (let h = 0; h <= 24; h++) {
-      data.push(hourData[h] !== undefined ? hourData[h] : null);
+      data.push(bySong[song][h] !== undefined ? bySong[song][h] : null);
     }
-
-    let lineColor = "#c8c8c8";
-    let lineWidth = 1;
-    let lineType = 'solid';
-    let z = 1;
-
-    if (date === todayStr) {
-      lineColor = "#e94e9b"; lineWidth = 1.6; lineType = 'solid'; z = 10;
-    } else if (date === yesterday) {
-      lineColor = "#cfacff"; lineWidth = 1.2; lineType = 'solid'; z = 5;
-    }
-
-    const labelDate = date.substring(5);
-    seriesColorMap[labelDate] = lineColor;
-    series.push({
-      name: labelDate,
+    const isTarget = song === TARGET_SONG;
+    const color = isTarget ? LINE_PINK : LINE_GRAY;
+    return {
+      name: song,
       type: 'line',
       data: data,
-      smooth: false,
-      connectNulls: false,
-      showSymbol: true,
-      symbol: 'circle',
-      symbolSize: 3,
-      z: z,
-      itemStyle: { color: lineColor, borderWidth: 0 },
-      lineStyle: { color: lineColor, width: lineWidth, type: lineType }
-    });
+      symbolSize: isTarget ? 4 : 2,
+      z: isTarget ? 10 : 1,
+      itemStyle: { color: color },
+      lineStyle: { color: color, width: isTarget ? 2 : 1 }
+    };
   });
 
-  const otherLegendName = "近7日";
-  const placeholderSeries = {
-    name: otherLegendName,
-    type: 'line',
-    data: [],
-    showSymbol: false,
-    itemStyle: { color: "#c8c8c8", borderWidth: 0 },
-    lineStyle: { color: "#c8c8c8", width: 1, type: 'solid' },
-    z: 0
-  };
-
-  const legendData = [];
-  if (todayStr && byDate[todayStr]) legendData.push(todayStr.substring(5));
-  if (yesterday && byDate[yesterday]) legendData.push(yesterday.substring(5));
-  legendData.push(otherLegendName);
-
-  const option = {
+  chartInstance.setOption({
     tooltip: {
       trigger: 'axis',
       confine: false,
@@ -595,37 +590,32 @@ function renderChart(records) {
       textStyle: { color: '#2c1a4a', fontSize: 13 },
       extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px; z-index: 99999;',
       formatter: function(params) {
-        const realParams = params.filter(p => p.seriesName !== otherLegendName);
-        const sorted = realParams.slice().sort((a, b) => {
-          return b.seriesName.localeCompare(a.seriesName);
-        });
-        let html = '<div class="chart-tooltip">';
-        html += '<div class="tt-head"><span>时间</span><span>涨幅</span></div>';
-        sorted.forEach(p => {
-          const val = p.value;
-          const color = seriesColorMap[p.seriesName] || '#999999';
-          const valText = (val === null || val === undefined) ? '-' : (val > 0 ? '+' + val : val);
-          const hourLabel = labels[p.dataIndex];
-          const timeText = `${p.seriesName} ${hourLabel}`;
-          html += '<div class="tt-row">';
-          html += `<span class="tt-dot" style="background:${color}"></span>`;
-          html += `<span class="tt-date">${timeText}</span>`;
-          html += `<span class="tt-val" style="color:${color}">${valText}</span>`;
-          html += '</div>';
-        });
-        html += '</div>';
-        return html;
+        const rows = params
+          .filter(p => p.value !== null && p.value !== undefined)
+          .sort((a, b) =>
+            ((b.seriesName === TARGET_SONG) - (a.seriesName === TARGET_SONG)) || (b.value - a.value))
+          .map(p => {
+            const color = p.seriesName === TARGET_SONG ? LINE_PINK : "#999999";
+            const valText = p.value > 0 ? '+' + p.value : p.value;
+            const hourLabel = labels[p.dataIndex];
+            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${p.seriesName}</span><span class="tt-val" style="color:${color}">${valText}</span></div>`;
+          }).join('');
+        const hourLabel = params.length ? labels[params[0].dataIndex] : "";
+        return `<div class="chart-tooltip"><div class="tt-head"><span>歌曲</span><span>${hourLabel}</span></div>${rows}</div>`;
       }
     },
     legend: {
-      data: legendData,
+      data: series.map(s => s.name),
+      type: 'scroll',
       top: 0,
       left: 'center',
       icon: 'circle',
       itemWidth: 8,
       itemHeight: 8,
-      itemGap: 16,
-      textStyle: { fontSize: 12, color: '#2c1a4a' }
+      itemGap: 14,
+      textStyle: { fontSize: 11, color: '#2c1a4a' },
+      pageIconColor: '#6a38b0',
+      pageTextStyle: { fontSize: 10, color: '#7a6a92' }
     },
     grid: {
       left: 48,
@@ -648,20 +638,29 @@ function renderChart(records) {
     },
     yAxis: {
       type: 'value',
-      min: 0,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
         color: '#7a6a92',
         fontSize: 12,
-        formatter: function(value) { return value < 0 ? 0 : value.toLocaleString('zh-CN'); }
+        formatter: function(value) { return value.toLocaleString('zh-CN'); }
       },
       splitLine: { lineStyle: { color: '#f0eaf9' } }
     },
-    series: [...series, placeholderSeries]
-  };
+    series: series
+  });
+}
 
-  chartInstance.setOption(option);
+function initChartDate() {
+  const input = document.getElementById("chartDate");
+  const dates = [...new Set(top15All.map(r => r["时间"].split(" ")[0]))].sort();
+  if (!dates.length || !input) return;
+  const todayStr = getLocalDateStr();
+  input.min = dates[0];
+  input.max = todayStr;
+  input.value = dates.includes(todayStr) ? todayStr : dates[dates.length - 1];
+  renderChart(input.value);
+  input.onchange = () => renderChart(input.value);
 }
 
 function renderTop15(top15Records) {
@@ -669,7 +668,7 @@ function renderTop15(top15Records) {
   if (!top15Records || top15Records.length === 0) {
     top15Latest = [];
     updateDistance();
-    tbody.innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="empty">-</td></tr>`;
     return;
   }
 
@@ -679,16 +678,18 @@ function renderTop15(top15Records) {
   top15Latest = latest;
   updateDistance();
 
-  const TARGET_SONG = "阴天也会有烦恼吗";
-
-  tbody.innerHTML = latest.map(r => {
+  tbody.innerHTML = latest.map((r, i) => {
     const voteRes = formatVoteChange(r["涨幅"]);
     const voteText = `${fmtNum(r["票数"])} / <span class="${voteRes.cls}">${voteRes.text}</span>`;
     const isTarget = (r["歌曲名"] || "").trim() === TARGET_SONG;
+    const gapHtml = Number(r["排名"]) === 1
+      ? "-"
+      : fmtNum((Number(latest[i - 1]["票数"]) || 0) - (Number(r["票数"]) || 0));
     return `<tr${isTarget ? ' class="highlight-row"' : ""}>
       <td><span class="rank">${r["排名"] || "-"}</span></td>
       <td><span class="song-name">${r["歌曲名"] || "-"}</span> <span class="song-artist">- ${r["歌手"] || "-"}</span></td>
       <td class="votes">${voteText}</td>
+      <td class="votes">${gapHtml}</td>
     </tr>`;
   }).join("");
 }
@@ -696,7 +697,7 @@ function renderTop15(top15Records) {
 function renderHourly(records) {
   const tbody = document.getElementById("hourlyTbody");
   if (!records || records.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="empty">-</td></tr>`;
     return;
   }
 
@@ -709,6 +710,7 @@ function renderHourly(records) {
       <td>${timeStr}</td>
       <td><span class="rank">${r["排名"] || "-"}</span></td>
       <td class="votes">${voteText}</td>
+      <td class="votes">${fmtNum(r["距上一名票数差"])}</td>
     </tr>`;
   }).join("");
 }
@@ -716,7 +718,7 @@ function renderHourly(records) {
 function renderDaily(daily) {
   const tbody = document.getElementById("dailyTbody");
   if (!daily || daily.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="empty">-</td></tr>`;
     return;
   }
 
@@ -728,14 +730,15 @@ function renderDaily(daily) {
       <td>${d.date.substring(5)}</td>
       <td><span class="rank">${d.totalRank || "-"}</span></td>
       <td class="votes">${voteText}</td>
+      <td class="votes">${fmtNum(d.distToPrev)}</td>
     </tr>`;
   }).join("");
 }
 
 function render(records) {
   if (!records || records.length === 0) {
-    document.getElementById("hourlyTbody").innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
-    document.getElementById("dailyTbody").innerHTML = `<tr><td colspan="3" class="empty">-</td></tr>`;
+    document.getElementById("hourlyTbody").innerHTML = `<tr><td colspan="4" class="empty">-</td></tr>`;
+    document.getElementById("dailyTbody").innerHTML = `<tr><td colspan="4" class="empty">-</td></tr>`;
     latestSongVotes = null;
     updateDistance();
     return;
@@ -784,8 +787,6 @@ function render(records) {
 
   const daily = buildDailyRecords(records);
   renderDaily(daily);
-
-  renderChart(records);
 }
 
 function loadTop15() {
@@ -803,7 +804,9 @@ function loadTop15() {
         headers.forEach((h, i) => obj[h] = (r[i] || "").trim());
         return obj;
       }).filter(r => r["时间"]);
+      top15All = records;
       renderTop15(records);
+      initChartDate();
     })
     .catch(err => {
       console.error(err);
