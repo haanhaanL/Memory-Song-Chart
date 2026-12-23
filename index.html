@@ -327,6 +327,9 @@
     .table-card:nth-of-type(1) .song-name,
     .table-card:nth-of-type(1) .song-artist { display: block; }
     .table-card:nth-of-type(1) .song-artist { font-size: 11px; margin-top: 1px; }
+    .table-card:nth-of-type(1) .song-dash,
+    .table-card:nth-of-type(1) .song-hyphen { display: none; }
+    .table-card:nth-of-type(1) .song-artist { font-weight: 400; }
 
     thead th:nth-child(1), tbody td:nth-child(1) { white-space: nowrap; }
 
@@ -600,18 +603,27 @@ function renderCompare() {
   }
 
   const targetRank = Number(target["排名"]);
-  const prev = top15Latest.find(r => Number(r["排名"]) === targetRank - 1);
   const targetVotes = Number(target["票数"]) || 0;
+  const rows = [];
+  const addRow = (r, tag, isTarget) => {
+    if (!r) return;
+    const rank = Number(r["排名"]);
+    if (rank === targetRank) return;
+    if (rows.some(x => x.rank === rank)) return;
+    rows.push({ r, tag, isTarget, rank });
+  };
+
+  const rank10 = top15Latest.find(r => Number(r["排名"]) === 10);
+  const prev = top15Latest.find(r => Number(r["排名"]) === targetRank - 1);
+  addRow(rank10, "第十名", false);
+  addRow(prev, "上一名", false);
+  rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
 
   let html = head;
-  if (prev) {
-    const prevVotes = Number(prev["票数"]) || 0;
-    const gap = prevVotes - targetVotes;
-    html += buildCompareRow(prev, "上一名", false, null);
-    html += buildCompareRow(target, "当前", true, fmtNum(gap));
-  } else {
-    html += buildCompareRow(target, "当前", true, null);
-  }
+  rows.forEach(({ r, tag, isTarget }) => {
+    const votes = Number(r["票数"]) || 0;
+    html += buildCompareRow(r, tag, isTarget, isTarget ? null : fmtNum(votes - targetVotes));
+  });
   el.innerHTML = html;
 }
 
@@ -828,7 +840,7 @@ function renderTop15(top15Records) {
 
     return `<tr${isTarget ? ' class="highlight-row"' : (Number(r["排名"]) >= 11 ? ' class="dim-row"' : "")}>
       <td>${rankHtml}</td>
-      <td class="song-cell"><span class="song-name">${r["歌曲名"] || "-"}</span> <span class="song-artist">- ${r["歌手"] || "-"}</span></td>
+      <td class="song-cell"><span class="song-name">${r["歌曲名"] || "-"}</span><span class="song-dash"> </span><span class="song-artist"><span class="song-hyphen">- </span>${r["歌手"] || "-"}</span></td>
       <td class="votes">${voteText}</td>
       <td class="votes">${gapHtml}</td>
     </tr>`;
