@@ -734,10 +734,11 @@ function renderChart(dateStr) {
         const rectTop = el.getBoundingClientRect().top;
         let x = pos[0] - contentW / 2;
         x = Math.max(4, Math.min(x, viewW - contentW - 4));
+        const minY = 8 - rectTop;
+        const maxY = Math.max(minY, window.innerHeight - 8 - rectTop - contentH);
         let y = pos[1] - contentH - 16;
-        const maxY = Math.max(4, window.innerHeight - 8 - rectTop - contentH);
-        if (y < 4) y = Math.min(maxY, pos[1] + 16);
-        y = Math.max(4, Math.min(y, maxY));
+        if (y < minY) y = pos[1] + 16;
+        y = Math.max(minY, Math.min(y, maxY));
         return [x, y];
       },
       backgroundColor: '#ffffff',
