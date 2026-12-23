@@ -726,7 +726,7 @@ function renderChart(dateStr) {
   chartInstance.setOption({
     tooltip: {
       trigger: 'axis',
-      confine: true,
+      confine: false,
       position: function(pos, params, dom, rect, size) {
         const contentW = size.contentSize[0];
         const contentH = size.contentSize[1];
