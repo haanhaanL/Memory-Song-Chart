@@ -727,6 +727,19 @@ function renderChart(dateStr) {
     tooltip: {
       trigger: 'axis',
       confine: true,
+      position: function(pos, params, dom, rect, size) {
+        const contentW = size.contentSize[0];
+        const contentH = size.contentSize[1];
+        const viewW = size.viewSize[0];
+        const rectTop = el.getBoundingClientRect().top;
+        let x = pos[0] - contentW / 2;
+        x = Math.max(4, Math.min(x, viewW - contentW - 4));
+        let y = pos[1] - contentH - 16;
+        const maxY = Math.max(4, window.innerHeight - 8 - rectTop - contentH);
+        if (y < 4) y = Math.min(maxY, pos[1] + 16);
+        y = Math.max(4, Math.min(y, maxY));
+        return [x, y];
+      },
       backgroundColor: '#ffffff',
       borderColor: '#e6def5',
       borderWidth: 1,
