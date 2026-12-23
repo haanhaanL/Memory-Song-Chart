@@ -323,6 +323,10 @@
     .table-card:nth-of-type(1) .vote-change { display: block; }
     .table-card:nth-of-type(1) .vote-change { font-size: 11px; margin-top: 1px; }
     .table-card:nth-of-type(1) .vote-sep { display: none; }
+    .table-card:nth-of-type(1) td.song-cell { word-break: normal; line-height: 1.45; }
+    .table-card:nth-of-type(1) .song-name,
+    .table-card:nth-of-type(1) .song-artist { display: block; }
+    .table-card:nth-of-type(1) .song-artist { font-size: 11px; margin-top: 1px; }
 
     thead th:nth-child(1), tbody td:nth-child(1) { white-space: nowrap; }
 
@@ -824,7 +828,7 @@ function renderTop15(top15Records) {
 
     return `<tr${isTarget ? ' class="highlight-row"' : (Number(r["排名"]) >= 11 ? ' class="dim-row"' : "")}>
       <td>${rankHtml}</td>
-      <td><span class="song-name">${r["歌曲名"] || "-"}</span> <span class="song-artist">- ${r["歌手"] || "-"}</span></td>
+      <td class="song-cell"><span class="song-name">${r["歌曲名"] || "-"}</span> <span class="song-artist">- ${r["歌手"] || "-"}</span></td>
       <td class="votes">${voteText}</td>
       <td class="votes">${gapHtml}</td>
     </tr>`;
