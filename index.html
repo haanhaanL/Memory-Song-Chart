@@ -366,6 +366,9 @@
     .chart-container { height: 260px; }
     .chart-header-row { flex-wrap: wrap; gap: 8px; justify-content: center; }
     .chart-date { padding: 4px 8px; font-size: 12px; }
+    .chart-tooltip { min-width: 0; max-width: 100%; }
+    .chart-tooltip .tt-date { white-space: normal; word-break: break-word; padding-right: 8px; }
+    .chart-tooltip .tt-val { white-space: nowrap; }
 
     .watermark {
       background-size: 200px 140px;
@@ -721,13 +724,13 @@ function renderChart(dateStr) {
   chartInstance.setOption({
     tooltip: {
       trigger: 'axis',
-      confine: false,
+      confine: true,
       backgroundColor: '#ffffff',
       borderColor: '#e6def5',
       borderWidth: 1,
       padding: 10,
       textStyle: { color: '#2c1a4a', fontSize: 13 },
-      extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px; z-index: 99999;',
+      extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px; z-index: 99999; max-width: calc(100vw - 48px); box-sizing: border-box;',
       formatter: function(params) {
         const rows = params
           .filter(p => p.seriesName !== OTHER_LEGEND && p.value !== null && p.value !== undefined)
