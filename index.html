@@ -318,6 +318,11 @@
     table { min-width: 0; table-layout: fixed; }
     thead th { padding: 9px 6px; }
     tbody td { padding: 9px 6px; white-space: normal; word-break: break-all; }
+    .table-card:nth-of-type(1) tbody td.votes { word-break: normal; line-height: 1.45; }
+    .table-card:nth-of-type(1) .vote-main,
+    .table-card:nth-of-type(1) .vote-change { display: block; }
+    .table-card:nth-of-type(1) .vote-change { font-size: 11px; margin-top: 1px; }
+    .table-card:nth-of-type(1) .vote-sep { display: none; }
 
     thead th:nth-child(1), tbody td:nth-child(1) { white-space: nowrap; }
 
@@ -599,9 +604,9 @@ function renderCompare() {
     const prevVotes = Number(prev["票数"]) || 0;
     const gap = prevVotes - targetVotes;
     html += buildCompareRow(prev, "上一名", false, null);
-    html += buildCompareRow(target, "指定歌曲", true, fmtNum(gap));
+    html += buildCompareRow(target, "当前", true, fmtNum(gap));
   } else {
-    html += buildCompareRow(target, "指定歌曲", true, null);
+    html += buildCompareRow(target, "当前", true, null);
   }
   el.innerHTML = html;
 }
@@ -801,7 +806,7 @@ function renderTop15(top15Records) {
 
   tbody.innerHTML = latest.map((r, i) => {
     const voteRes = formatVoteChange(r["涨幅"]);
-    const voteText = `${fmtNum(r["票数"])} / <span class="${voteRes.cls}">${voteRes.text}</span>`;
+    const voteText = `<span class="vote-main">${fmtNum(r["票数"])}</span><span class="vote-sep"> / </span><span class="vote-change ${voteRes.cls}">${voteRes.text}</span>`;
     const isTarget = (r["歌曲名"] || "").trim() === TARGET_SONG;
     const gapHtml = Number(r["排名"]) === 1
       ? "-"
