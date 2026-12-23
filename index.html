@@ -50,29 +50,44 @@
     margin-bottom: 12px;
   }
 
-  .today-card {
-    background: #fdfcff;
-    border: 1px solid var(--primary-dark);
-    border-radius: 14px;
-    padding: 10px 22px;
-    margin-bottom: 24px;
-    box-shadow: 0 4px 12px rgba(106, 56, 176, 0.08);
-    display: flex;
-    width: fit-content;
-    margin-left: auto;
-    margin-right: auto;
+  .headline-deltas { display: flex; justify-content: center; margin: -4px 0 14px 0; }
+  .headline-deltas .delta-box {
+    display: grid;
+    grid-template-columns: 62px 44px 90px 70px 86px;
     align-items: center;
-    gap: 22px;
-    font-size: 14px;
-    font-weight: 400;
+    column-gap: 8px;
+    row-gap: 6px;
+    padding: 8px 18px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid rgba(106,56,176,0.25);
+    box-shadow: 0 2px 8px rgba(106,56,176,0.10);
+    font-size: 12px;
   }
-  .today-item { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-  .today-item .label { color: var(--muted); font-weight: 400; font-size: 13px; }
-  .today-item .value { font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
-  .divider { color: var(--primary-dark); opacity: 0.4; font-weight: normal; margin: 0 2px; }
-  .today-right { display: flex; align-items: center; gap: 8px; color: var(--text); }
-  .today-right .label { color: var(--muted); font-weight: 400; font-size: 13px; }
-  .today-right .value { font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
+  .headline-deltas .delta-head { display: contents; }
+  .headline-deltas .delta-head span { font-size: 10px; color: var(--muted); opacity: 0.7; text-align: center; line-height: 14px; }
+  .headline-deltas .delta-line { display: contents; }
+  .headline-deltas .delta-badge {
+    display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px;
+    line-height: 16px; font-weight: bold; text-align: center; white-space: nowrap;
+  }
+  .headline-deltas .delta-line.prev .delta-badge { background: #f0eaf9; color: var(--primary-dark); }
+  .headline-deltas .delta-line.target .delta-badge { background: var(--primary-dark); color: #ffffff; }
+  .headline-deltas .delta-rank {
+    font-weight: bold; font-size: 13px; text-align: center; color: var(--primary-dark);
+  }
+  .headline-deltas .delta-votes,
+  .headline-deltas .delta-gap,
+  .headline-deltas .delta-hourly {
+    font-weight: bold; font-size: 13px; text-align: center;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .headline-deltas .delta-gap { color: var(--orange); }
+  .headline-deltas .delta-gap.none { color: var(--gray); }
+  .headline-deltas .up { color: var(--pink); }
+  .headline-deltas .down { color: var(--green); }
+  .headline-deltas .flat { color: var(--gray); }
 
   .card {
     background: #fff;
@@ -275,15 +290,15 @@
   @media (max-width: 600px) {
     body { padding: 20px 12px 48px; }
 
-    .today-card {
-      width: 100%;
-      max-width: 400px;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px 18px;
-      padding: 10px 16px;
+    .headline-deltas .delta-box {
+      grid-template-columns: 54px 36px 76px 56px 72px;
+      column-gap: 5px;
+      padding: 8px 10px;
     }
-    .divider { display: none; }
+    .headline-deltas .delta-rank,
+    .headline-deltas .delta-votes,
+    .headline-deltas .delta-gap,
+    .headline-deltas .delta-hourly { font-size: 12px; }
 
     .card { padding: 12px; }
 
@@ -341,20 +356,16 @@
 
   <div class="update-time">数据最后更新时间：<span id="updateTime">-</span></div>
 
-  <div class="today-card">
-    <div class="today-item">
-      <span class="label">今日票数涨幅</span>
-      <span class="value" id="todayVoteChange">-</span>
-    </div>
-    <span class="divider">|</span>
-    <div class="today-item">
-      <span class="label">今日排名涨幅</span>
-      <span class="value" id="todayRankChange">-</span>
-    </div>
-    <span class="divider">|</span>
-    <div class="today-item">
-      <span class="label" id="distanceLabel">与第10票差</span>
-      <span class="value" id="todayDistanceTo100">-</span>
+  <div class="headline-deltas">
+    <div class="delta-box" id="headlineDeltas">
+      <div class="delta-head">
+        <span></span>
+        <span>排名</span>
+        <span>票数</span>
+        <span>差距</span>
+        <span>每小时增幅</span>
+      </div>
+      <div class="delta-line prev"><span class="delta-badge">加载中...</span></div>
     </div>
   </div>
 
@@ -532,20 +543,67 @@ let top15Latest = [];
 let top15All = [];
 let latestSongVotes = null;
 
-function updateDistance() {
-  const elDistance = document.getElementById("todayDistanceTo100");
-  const labelEl = document.getElementById("distanceLabel");
-  labelEl.innerText = "与第10票差";
-  elDistance.className = "value orange-text";
+function deltaClass(n) {
+  if (n === undefined || n === null || n === "") return "flat";
+  const num = Number(n);
+  if (isNaN(num) || num === 0) return "flat";
+  return num > 0 ? "up" : "down";
+}
 
-  const top10 = top15Latest.find(r => Number(r["排名"]) === 10);
-  if (!top10 || latestSongVotes === null) {
-    elDistance.innerText = "-";
+function deltaText(n) {
+  if (n === undefined || n === null || n === "") return "-";
+  const num = Number(n);
+  if (isNaN(num) || num === 0) return "0";
+  return num > 0 ? `+${num}` : `${num}`;
+}
+
+function buildCompareRow(r, tag, isTarget, gapHtml) {
+  const hourly = r["涨幅"];
+  const gapCell = gapHtml !== undefined && gapHtml !== null
+    ? `<span class="delta-gap">${gapHtml}</span>`
+    : `<span class="delta-gap none">-</span>`;
+  return `<div class="delta-line ${isTarget ? "target" : "prev"}">`
+    + `<span class="delta-badge">${tag}</span>`
+    + `<span class="delta-rank">${r["排名"] || "-"}</span>`
+    + `<span class="delta-votes">${fmtNum(r["票数"])}</span>`
+    + gapCell
+    + `<span class="delta-hourly ${deltaClass(hourly)}">${deltaText(hourly)}</span>`
+    + `</div>`;
+}
+
+function renderCompare() {
+  const el = document.getElementById("headlineDeltas");
+  if (!el) return;
+
+  const head = `<div class="delta-head">`
+    + `<span></span><span>排名</span><span>票数</span><span>差距</span><span>每小时增幅</span>`
+    + `</div>`;
+
+  if (!top15Latest || top15Latest.length === 0) {
+    el.innerHTML = head + `<div class="delta-line prev"><span class="delta-badge">-</span></div>`;
     return;
   }
 
-  const gap = (Number(top10["票数"]) || 0) - latestSongVotes;
-  elDistance.innerText = fmtNum(gap);
+  const target = top15Latest.find(r => (r["歌曲名"] || "").trim() === TARGET_SONG);
+  if (!target) {
+    el.innerHTML = head + `<div class="delta-line prev"><span class="delta-badge">指定歌曲未上榜</span></div>`;
+    return;
+  }
+
+  const targetRank = Number(target["排名"]);
+  const prev = top15Latest.find(r => Number(r["排名"]) === targetRank - 1);
+  const targetVotes = Number(target["票数"]) || 0;
+
+  let html = head;
+  if (prev) {
+    const prevVotes = Number(prev["票数"]) || 0;
+    const gap = prevVotes - targetVotes;
+    html += buildCompareRow(prev, "上一名", false, null);
+    html += buildCompareRow(target, "指定歌曲", true, fmtNum(gap));
+  } else {
+    html += buildCompareRow(target, "指定歌曲", true, null);
+  }
+  el.innerHTML = html;
 }
 
 const LINE_GRAY = "#c8c8c8";
@@ -721,7 +779,7 @@ function renderTop15(top15Records) {
   const tbody = document.getElementById("top15Tbody");
   if (!top15Records || top15Records.length === 0) {
     top15Latest = [];
-    updateDistance();
+    renderCompare();
     tbody.innerHTML = `<tr><td colspan="4" class="empty">-</td></tr>`;
     return;
   }
@@ -739,7 +797,7 @@ function renderTop15(top15Records) {
   const latest = top15Records.filter(r => r["时间"] === latestTime);
   latest.sort((a, b) => Number(a["排名"]) - Number(b["排名"]));
   top15Latest = latest;
-  updateDistance();
+  renderCompare();
 
   tbody.innerHTML = latest.map((r, i) => {
     const voteRes = formatVoteChange(r["涨幅"]);
@@ -814,44 +872,11 @@ function render(records) {
     document.getElementById("hourlyTbody").innerHTML = `<tr><td colspan="4" class="empty">-</td></tr>`;
     document.getElementById("dailyTbody").innerHTML = `<tr><td colspan="4" class="empty">-</td></tr>`;
     latestSongVotes = null;
-    updateDistance();
+    renderCompare();
     return;
   }
 
   records.sort((a, b) => a["时间"].localeCompare(b["时间"]));
-
-  const todayStr = getLocalDateStr();
-  let todayRecords = records.filter(r => r["时间"].startsWith(todayStr));
-  if (todayRecords.length === 0) {
-    const lastDate = records[records.length - 1]["时间"].split(" ")[0];
-    todayRecords = records.filter(r => r["时间"].startsWith(lastDate));
-  }
-
-  let todayVoteChange = 0;
-  let todayRankChange = 0;
-
-  if (todayRecords.length >= 2) {
-    const first = todayRecords[0];
-    const last = todayRecords[todayRecords.length - 1];
-    todayVoteChange = (Number(last["票数"]) || 0) - (Number(first["票数"]) || 0);
-    todayRankChange = (Number(first["排名"]) || 0) - (Number(last["排名"]) || 0);
-  } else if (records.length >= 2) {
-    const last = records[records.length - 1];
-    const prev = records[records.length - 2];
-    todayVoteChange = (Number(last["票数"]) || 0) - (Number(prev["票数"]) || 0);
-    todayRankChange = (Number(prev["排名"]) || 0) - (Number(last["排名"]) || 0);
-  }
-
-  const vRes = formatVoteChange(todayVoteChange);
-  const rRes = formatRankChange(todayRankChange);
-
-  const elVote = document.getElementById("todayVoteChange");
-  elVote.innerText = vRes.text;
-  elVote.className = "value " + vRes.cls;
-
-  const elRank = document.getElementById("todayRankChange");
-  elRank.innerText = rRes.text;
-  elRank.className = "value " + rRes.cls;
 
   const latestRecord = records[records.length - 1];
   latestSongVotes = Number(latestRecord["票数"]) || 0;
@@ -859,7 +884,7 @@ function render(records) {
   const elUpdate = document.getElementById("updateTime");
   if (elUpdate) elUpdate.innerText = latestRecord["时间"];
 
-  updateDistance();
+  renderCompare();
 
   renderHourly(records);
 
