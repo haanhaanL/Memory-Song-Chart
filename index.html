@@ -650,11 +650,13 @@ function renderCompare() {
     // 9：当前 + 第十名
     addRow(rank10, "第十名", false);
   } else if (targetRank === 10) {
-    // 10：上一名 + 当前
+    // 10：上一名 + 当前 + 下一名
     addRow(prev, "上一名", false);
+    addRow(next, "下一名", false);
   } else if (targetRank === 11) {
-    // 11：第十名 + 当前
+    // 11：第十名 + 当前 + 下一名
     addRow(rank10, "第十名", false);
+    addRow(next, "下一名", false);
   } else if (targetRank > 11) {
     // >11：第十名 + 上一名 + 当前
     addRow(rank10, "第十名", false);
@@ -670,7 +672,11 @@ function renderCompare() {
   let html = head;
   rows.forEach(({ r, tag, isTarget }) => {
     const votes = Number(r["票数"]) || 0;
-    html += buildCompareRow(r, tag, isTarget, isTarget ? null : fmtNum(votes - targetVotes));
+    let gapText;
+    if (isTarget) gapText = null;
+    else if (tag === "下一名") gapText = fmtNum(targetVotes - votes);
+    else gapText = fmtNum(votes - targetVotes);
+    html += buildCompareRow(r, tag, isTarget, gapText);
   });
   el.innerHTML = html;
 }
