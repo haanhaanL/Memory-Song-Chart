@@ -521,6 +521,17 @@ function addOneDay(dateStr) {
   return `${y}-${m}-${day}`;
 }
 
+function isNearHourTime(timeStr, hour) {
+  const parts = timeStr.split(" ");
+  if (parts.length < 2) return false;
+  const hm = parts[1].split(":");
+  const h = parseInt(hm[0], 10);
+  const m = parseInt(hm[1], 10);
+  if (isNaN(h) || isNaN(m)) return false;
+  if (hour !== undefined) return h === hour && m >= 0 && m <= 2;
+  return m >= 0 && m <= 2;
+}
+
 function formatVoteChange(n, defaultVal = "-") {
   if (n === undefined || n === null || n === "") return { text: defaultVal, cls: "gray-text" };
   const num = Number(n);
@@ -555,14 +566,14 @@ function buildDailyRecords(records) {
     const list = byDate[date].slice().sort((a, b) => a["时间"].localeCompare(b["时间"]));
     if (list.length === 0) return;
 
-    let start = list.find(r => r["时间"].startsWith(date + " 00:00"));
+    let start = list.find(r => isNearHourTime(r["时间"], 0));
     if (!start) start = list[0];
 
     let end = null;
     const nextDate = dates[i + 1];
     if (nextDate) {
-      const nextList = byDate[nextDate];
-      end = nextList.find(r => r["时间"].startsWith(nextDate + " 00:00")) || null;
+      const nextList = byDate[nextDate].slice().sort((a, b) => a["时间"].localeCompare(b["时间"]));
+      end = nextList.find(r => isNearHourTime(r["时间"], 0)) || null;
     }
     if (!end) end = list[list.length - 1];
 
@@ -709,37 +720,63 @@ function renderChart(dateStr) {
     }
   }
 
-  // 次日 00:00 归到当天 24 点
   const nextDateStr = addOneDay(dateStr);
-  const nextZeroRecords = top15All.filter(r =>
-    r["时间"].startsWith(nextDateStr + " 00:00")
-  );
+  const nextZeroRecords = top15All.filter(r => isNearHourTime(r["时间"], 0) && r["时间"].startsWith(nextDateStr + " "));
 
   const labels = Array.from({length: 24}, (_, i) => `${i + 1}:00`);
 
-  const bySong = {};
+  // 每小时桶：该小时最早/最晚票数差
+  const hourBuckets = {};
   dayRecords.forEach(r => {
     const song = (r["歌曲名"] || "-").trim();
     const hourRaw = parseInt(r["时间"].split(" ")[1].split(":")[0], 10);
     if (hourRaw === 0) return; // 0 点归前一天 24 点，这里跳过
-    if (!bySong[song]) bySong[song] = {};
-    const val = r["涨幅"];
-    if (val !== undefined && val !== null && val !== "") {
-      bySong[song][hourRaw] = Number(val);
+    if (!hourBuckets[song]) hourBuckets[song] = {};
+    if (!hourBuckets[song][hourRaw]) {
+      hourBuckets[song][hourRaw] = {
+        firstVotes: Number(r["票数"]) || 0,
+        lastVotes: Number(r["票数"]) || 0,
+        firstTime: r["时间"],
+        lastTime: r["时间"]
+      };
+    } else {
+      const b = hourBuckets[song][hourRaw];
+      if (r["时间"] < b.firstTime) {
+        b.firstVotes = Number(r["票数"]) || 0;
+        b.firstTime = r["时间"];
+      }
+      if (r["时间"] > b.lastTime) {
+        b.lastVotes = Number(r["票数"]) || 0;
+        b.lastTime = r["时间"];
+      }
     }
   });
 
-  // 次日 00:00 写到 24 点
-  nextZeroRecords.forEach(r => {
-    const song = (r["歌曲名"] || "-").trim();
-    if (!bySong[song]) bySong[song] = {};
-    if (bySong[song][24] === undefined) {
-      const val = r["涨幅"];
-      bySong[song][24] = (val !== undefined && val !== null && val !== "")
-        ? Number(val)
-        : null;
-    }
+  const bySong = {};
+  Object.keys(hourBuckets).forEach(song => {
+    bySong[song] = {};
+    Object.keys(hourBuckets[song]).forEach(h => {
+      const b = hourBuckets[song][h];
+      bySong[song][h] = b.lastVotes - b.firstVotes;
+    });
   });
+
+  // 次日 0 点这一小时最早/最晚差 → 24 点
+  if (nextZeroRecords.length) {
+    const nextBuckets = {};
+    nextZeroRecords.forEach(r => {
+      const song = (r["歌曲名"] || "-").trim();
+      if (!nextBuckets[song]) nextBuckets[song] = [];
+      nextBuckets[song].push(r);
+    });
+    Object.keys(nextBuckets).forEach(song => {
+      const list = nextBuckets[song].sort((a, b) => a["时间"].localeCompare(b["时间"]));
+      const firstVotes = Number(list[0]["票数"]) || 0;
+      const lastVotes = Number(list[list.length - 1]["票数"]) || 0;
+      if (!bySong[song]) bySong[song] = {};
+      bySong[song][24] = lastVotes - firstVotes;
+    });
+  }
 
   let latestHourTime = "";
   dayRecords.forEach(r => {
@@ -760,9 +797,15 @@ function renderChart(dateStr) {
   });
 
   const nextZeroVotesMap = {};
+  const nextZeroSorted = {};
   nextZeroRecords.forEach(r => {
     const song = (r["歌曲名"] || "-").trim();
-    nextZeroVotesMap[song] = Number(r["票数"]) || 0;
+    if (!nextZeroSorted[song]) nextZeroSorted[song] = [];
+    nextZeroSorted[song].push(r);
+  });
+  Object.keys(nextZeroSorted).forEach(song => {
+    const list = nextZeroSorted[song].sort((a, b) => a["时间"].localeCompare(b["时间"]));
+    nextZeroVotesMap[song] = Number(list[0]["票数"]) || 0;
   });
 
   const dayZeroBySong = {};
@@ -849,7 +892,7 @@ function renderChart(dateStr) {
             const dailyText = dailyVal === null || dailyVal === undefined
               ? '-'
               : (dailyVal > 0 ? '+' + dailyVal : dailyVal);
-            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${rankText}${p.seriesName}${artistText}</span><span class="tt-val" style="color:${color}">${hourVal} / ${dailyText}</span></div>`;
+            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${rankText}${p.seriesName}${artistText}</span><span class="tt-val" style="color:${color}">时 ${hourVal} / 日 ${dailyText}</span></div>`;
           }).join('');
         const hourLabel = params.length ? labels[params[0].dataIndex] : "";
         return `<div class="chart-tooltip"><div class="tt-head"><span>歌曲</span><span>${hourLabel} · 时 / 日</span></div>${rows}</div>`;
@@ -923,7 +966,7 @@ function getDayZeroVotes(records, song, dateStr) {
     .filter(r => (r["歌曲名"] || "").trim() === song && r["时间"].startsWith(dateStr))
     .sort((a, b) => a["时间"].localeCompare(b["时间"]));
   if (!dayRows.length) return null;
-  const zero = dayRows.find(r => r["时间"].startsWith(dateStr + " 00:00"));
+  const zero = dayRows.find(r => isNearHourTime(r["时间"], 0));
   return Number((zero || dayRows[0])["票数"]) || 0;
 }
 
@@ -997,7 +1040,9 @@ function renderHourly(records) {
     return;
   }
 
-  const rowsDesc = [...records].reverse().slice(0, 15);
+  const hourlyRecords = records.filter(r => isNearHourTime(r["时间"]));
+  const source = hourlyRecords.length ? hourlyRecords : records;
+  const rowsDesc = [...source].reverse().slice(0, 15);
   tbody.innerHTML = rowsDesc.map(r => {
     const voteRes = formatVoteChange(r["涨幅"]);
     const timeStr = r["时间"] ? r["时间"].substring(5, 16) : "-";
