@@ -815,7 +815,7 @@ function renderChart(dateStr) {
             const dailyText = dailyVal === null || dailyVal === undefined
               ? '-'
               : (dailyVal > 0 ? '+' + dailyVal : dailyVal);
-            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${rankText}${p.seriesName}${artistText}</span><span class="tt-val" style="color:${color}">时 ${hourVal} / 日 ${dailyText}</span></div>`;
+            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${rankText}${p.seriesName}${artistText}</span><span class="tt-val" style="color:${color}">${hourVal} / ${dailyText}</span></div>`;
           }).join('');
         const hourLabel = params.length ? labels[params[0].dataIndex] : "";
         return `<div class="chart-tooltip"><div class="tt-head"><span>歌曲</span><span>${hourLabel} · 时 / 日</span></div>${rows}</div>`;
