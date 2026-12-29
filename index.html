@@ -640,9 +640,32 @@ function renderCompare() {
 
   const rank10 = top15Latest.find(r => Number(r["排名"]) === 10);
   const prev = top15Latest.find(r => Number(r["排名"]) === targetRank - 1);
-  addRow(rank10, "第十名", false);
-  addRow(prev, "上一名", false);
+  const next = top15Latest.find(r => Number(r["排名"]) === targetRank + 1);
+
+  if (targetRank >= 1 && targetRank <= 8) {
+    // 1–8：当前 + 下一名 + 第十名
+    addRow(next, "下一名", false);
+    addRow(rank10, "第十名", false);
+  } else if (targetRank === 9) {
+    // 9：当前 + 第十名
+    addRow(rank10, "第十名", false);
+  } else if (targetRank === 10) {
+    // 10：上一名 + 当前
+    addRow(prev, "上一名", false);
+  } else if (targetRank === 11) {
+    // 11：第十名 + 当前
+    addRow(rank10, "第十名", false);
+  } else if (targetRank > 11) {
+    // >11：第十名 + 上一名 + 当前
+    addRow(rank10, "第十名", false);
+    addRow(prev, "上一名", false);
+  }
+
   rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
+
+  // 展示顺序：第十名 → 上一名 → 当前 → 下一名
+  const order = { "第十名": 0, "上一名": 1, "当前": 2, "下一名": 3 };
+  rows.sort((a, b) => (order[a.tag] ?? 9) - (order[b.tag] ?? 9));
 
   let html = head;
   rows.forEach(({ r, tag, isTarget }) => {
