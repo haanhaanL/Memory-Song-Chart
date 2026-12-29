@@ -412,7 +412,7 @@
             <tr>
               <th>排名</th>
               <th>歌曲-歌手</th>
-              <th>票数 / 时增</th>
+              <th>票数 / 增幅</th>
               <th>每日增幅</th>
               <th>票差</th>
             </tr>
@@ -537,13 +537,6 @@ function formatVoteChange(n, defaultVal = "-") {
   const num = Number(n);
   if (isNaN(num) || num === 0) return { text: "0", cls: "gray-text" };
   return { text: num > 0 ? `+${num}` : `${num}`, cls: "pink-text" };
-}
-
-function formatRankChange(n, defaultVal = "-") {
-  if (n === undefined || n === null || n === "") return { text: defaultVal, cls: "gray-text" };
-  const num = Number(n);
-  if (isNaN(num) || num === 0) return { text: "0", cls: "gray-text" };
-  return { text: num > 0 ? `+${num}` : `${num}`, cls: num > 0 ? "pink-text" : "green-text" };
 }
 
 function fmtNum(n) {
@@ -706,6 +699,36 @@ function getChartDates() {
   return [...new Set(top15All.map(r => r["时间"].split(" ")[0]))].sort();
 }
 
+// 当天 0 点区间（±2 分钟）最早一条；没有则当天最早
+function getDayZeroVotes(records, song, dateStr) {
+  const dayRows = records
+    .filter(r => (r["歌曲名"] || "").trim() === song && r["时间"].startsWith(dateStr))
+    .sort((a, b) => a["时间"].localeCompare(b["时间"]));
+  if (!dayRows.length) return null;
+  const zeroRows = dayRows.filter(r => isNearHourTime(r["时间"], 0));
+  const zero = zeroRows.length ? zeroRows[0] : dayRows[0];
+  return Number(zero["票数"]) || 0;
+}
+
+// 当天结束：次日 0 点区间（±2 分钟）最新一条；没有则当天最后一条
+function getDayEndVotes(records, song, dateStr) {
+  const nextDate = addOneDay(dateStr);
+  const dayRows = records
+    .filter(r => (r["歌曲名"] || "").trim() === song && r["时间"].startsWith(dateStr))
+    .sort((a, b) => a["时间"].localeCompare(b["时间"]));
+  const nextZeroRows = records
+    .filter(r => (r["歌曲名"] || "").trim() === song && r["时间"].startsWith(nextDate + " ") && isNearHourTime(r["时间"], 0))
+    .sort((a, b) => a["时间"].localeCompare(b["时间"]));
+
+  if (nextZeroRows.length) {
+    return Number(nextZeroRows[nextZeroRows.length - 1]["票数"]) || 0;
+  }
+  if (dayRows.length) {
+    return Number(dayRows[dayRows.length - 1]["票数"]) || 0;
+  }
+  return null;
+}
+
 function renderChart(dateStr) {
   const el = document.getElementById('trendChart');
   if (chartInstance) chartInstance.dispose();
@@ -721,62 +744,62 @@ function renderChart(dateStr) {
   }
 
   const nextDateStr = addOneDay(dateStr);
-  const nextZeroRecords = top15All.filter(r => isNearHourTime(r["时间"], 0) && r["时间"].startsWith(nextDateStr + " "));
+  const nextZeroRecords = top15All.filter(r =>
+    r["时间"].startsWith(nextDateStr + " ") && isNearHourTime(r["时间"], 0)
+  );
 
   const labels = Array.from({length: 24}, (_, i) => `${i + 1}:00`);
 
-  // 每小时桶：该小时最早/最晚票数差
-  const hourBuckets = {};
+  // 每个整点（±2分钟）取最新一条作为整点值
+  const hourSnapshots = {};
   dayRecords.forEach(r => {
     const song = (r["歌曲名"] || "-").trim();
-    const hourRaw = parseInt(r["时间"].split(" ")[1].split(":")[0], 10);
-    if (hourRaw === 0) return; // 0 点归前一天 24 点，这里跳过
-    if (!hourBuckets[song]) hourBuckets[song] = {};
-    if (!hourBuckets[song][hourRaw]) {
-      hourBuckets[song][hourRaw] = {
-        firstVotes: Number(r["票数"]) || 0,
-        lastVotes: Number(r["票数"]) || 0,
-        firstTime: r["时间"],
-        lastTime: r["时间"]
-      };
-    } else {
-      const b = hourBuckets[song][hourRaw];
-      if (r["时间"] < b.firstTime) {
-        b.firstVotes = Number(r["票数"]) || 0;
-        b.firstTime = r["时间"];
-      }
-      if (r["时间"] > b.lastTime) {
-        b.lastVotes = Number(r["票数"]) || 0;
-        b.lastTime = r["时间"];
-      }
+    const parts = r["时间"].split(" ");
+    if (parts.length < 2) return;
+    const hm = parts[1].split(":");
+    const h = parseInt(hm[0], 10);
+    const m = parseInt(hm[1], 10);
+    if (isNaN(h) || isNaN(m)) return;
+    if (m > 2) return;
+    if (h === 0) return; // 0 点归前一天 24 点
+    if (!hourSnapshots[song]) hourSnapshots[song] = {};
+    const cur = hourSnapshots[song][h];
+    if (!cur || r["时间"] > cur.time) {
+      hourSnapshots[song][h] = { votes: Number(r["票数"]) || 0, time: r["时间"] };
     }
   });
 
-  const bySong = {};
-  Object.keys(hourBuckets).forEach(song => {
-    bySong[song] = {};
-    Object.keys(hourBuckets[song]).forEach(h => {
-      const b = hourBuckets[song][h];
-      bySong[song][h] = b.lastVotes - b.firstVotes;
-    });
+  // 次日 0 点区间最新一条 → 24 点
+  const nextZeroSnapshots = {};
+  nextZeroRecords.forEach(r => {
+    const song = (r["歌曲名"] || "-").trim();
+    const cur = nextZeroSnapshots[song];
+    if (!cur || r["时间"] > cur.time) {
+      nextZeroSnapshots[song] = { votes: Number(r["票数"]) || 0, time: r["时间"] };
+    }
   });
 
-  // 次日 0 点这一小时最早/最晚差 → 24 点
-  if (nextZeroRecords.length) {
-    const nextBuckets = {};
-    nextZeroRecords.forEach(r => {
-      const song = (r["歌曲名"] || "-").trim();
-      if (!nextBuckets[song]) nextBuckets[song] = [];
-      nextBuckets[song].push(r);
-    });
-    Object.keys(nextBuckets).forEach(song => {
-      const list = nextBuckets[song].sort((a, b) => a["时间"].localeCompare(b["时间"]));
-      const firstVotes = Number(list[0]["票数"]) || 0;
-      const lastVotes = Number(list[list.length - 1]["票数"]) || 0;
-      if (!bySong[song]) bySong[song] = {};
-      bySong[song][24] = lastVotes - firstVotes;
-    });
-  }
+  // 每小时涨幅 = 当前整点值 − 上一整点值；没有上一整点则 null
+  const bySong = {};
+  Object.keys(hourSnapshots).forEach(song => {
+    bySong[song] = {};
+    let prev = null;
+    for (let h = 1; h <= 23; h++) {
+      const snap = hourSnapshots[song][h];
+      if (snap) {
+        bySong[song][h] = prev !== null ? snap.votes - prev : null;
+        prev = snap.votes;
+      } else {
+        bySong[song][h] = null;
+      }
+    }
+    const nextZero = nextZeroSnapshots[song];
+    if (nextZero && prev !== null) {
+      bySong[song][24] = nextZero.votes - prev;
+    } else {
+      bySong[song][24] = null;
+    }
+  });
 
   let latestHourTime = "";
   dayRecords.forEach(r => {
@@ -790,24 +813,6 @@ function renderChart(dateStr) {
     artistMap[song] = r["歌手"] || "";
   });
 
-  const latestVotesMap = {};
-  dayRecords.filter(r => r["时间"] === latestHourTime).forEach(r => {
-    const song = (r["歌曲名"] || "-").trim();
-    latestVotesMap[song] = Number(r["票数"]) || 0;
-  });
-
-  const nextZeroVotesMap = {};
-  const nextZeroSorted = {};
-  nextZeroRecords.forEach(r => {
-    const song = (r["歌曲名"] || "-").trim();
-    if (!nextZeroSorted[song]) nextZeroSorted[song] = [];
-    nextZeroSorted[song].push(r);
-  });
-  Object.keys(nextZeroSorted).forEach(song => {
-    const list = nextZeroSorted[song].sort((a, b) => a["时间"].localeCompare(b["时间"]));
-    nextZeroVotesMap[song] = Number(list[0]["票数"]) || 0;
-  });
-
   const dayZeroBySong = {};
   Object.keys(bySong).forEach(song => {
     dayZeroBySong[song] = getDayZeroVotes(top15All, song, dateStr);
@@ -816,12 +821,8 @@ function renderChart(dateStr) {
   const dailyDeltaMap = {};
   Object.keys(bySong).forEach(song => {
     const z = dayZeroBySong[song];
-    const endVotes = nextZeroVotesMap[song] !== undefined
-      ? nextZeroVotesMap[song]
-      : latestVotesMap[song];
-    dailyDeltaMap[song] = (z !== null && z !== undefined && endVotes !== undefined)
-      ? endVotes - z
-      : null;
+    const endVotes = getDayEndVotes(top15All, song, dateStr);
+    dailyDeltaMap[song] = (z !== null && endVotes !== null) ? endVotes - z : null;
   });
 
   const series = Object.keys(bySong).map(song => {
@@ -838,7 +839,8 @@ function renderChart(dateStr) {
       symbolSize: isTarget ? 4 : 2,
       z: isTarget ? 10 : 1,
       itemStyle: { color: color },
-      lineStyle: { color: color, width: isTarget ? 2 : 1 }
+      lineStyle: { color: color, width: isTarget ? 2 : 1 },
+      connectNulls: false
     };
   });
 
@@ -961,15 +963,6 @@ function initChartDate() {
   };
 }
 
-function getDayZeroVotes(records, song, dateStr) {
-  const dayRows = records
-    .filter(r => (r["歌曲名"] || "").trim() === song && r["时间"].startsWith(dateStr))
-    .sort((a, b) => a["时间"].localeCompare(b["时间"]));
-  if (!dayRows.length) return null;
-  const zero = dayRows.find(r => isNearHourTime(r["时间"], 0));
-  return Number((zero || dayRows[0])["票数"]) || 0;
-}
-
 function renderTop15(top15Records) {
   const tbody = document.getElementById("top15Tbody");
   if (!top15Records || top15Records.length === 0) {
@@ -995,9 +988,9 @@ function renderTop15(top15Records) {
 
   top15Latest = latest.map(r => {
     const song = (r["歌曲名"] || "").trim();
-    const curVotes = Number(r["票数"]) || 0;
-    const dayZero = getDayZeroVotes(top15Records, song, latestDate);
-    return { ...r, "日涨幅": dayZero !== null ? curVotes - dayZero : null };
+    const dayStart = getDayZeroVotes(top15Records, song, latestDate);
+    const dayEnd = getDayEndVotes(top15Records, song, latestDate);
+    return { ...r, "日涨幅": (dayStart !== null && dayEnd !== null) ? dayEnd - dayStart : null };
   });
   renderCompare();
 
@@ -1040,18 +1033,38 @@ function renderHourly(records) {
     return;
   }
 
-  const hourlyRecords = records.filter(r => isNearHourTime(r["时间"]));
-  const source = hourlyRecords.length ? hourlyRecords : records;
-  const rowsDesc = [...source].reverse().slice(0, 15);
+  // 每个整点（±2分钟）取最新一条，再算与上一整点的票数差
+  const hourMap = {};
+  records.forEach(r => {
+    if (!isNearHourTime(r["时间"])) return;
+    const parts = r["时间"].split(" ");
+    if (parts.length < 2) return;
+    const date = parts[0];
+    const h = parseInt(parts[1].split(":")[0], 10);
+    const key = `${date} ${String(h).padStart(2, "0")}`;
+    if (!hourMap[key] || r["时间"] > hourMap[key].time) {
+      hourMap[key] = { time: r["时间"], votes: Number(r["票数"]) || 0, rank: r["排名"], dist: r["距上一名票数差"] };
+    }
+  });
+
+  const keys = Object.keys(hourMap).sort();
+  const rows = keys.map((key, idx) => {
+    const cur = hourMap[key];
+    const prev = idx > 0 ? hourMap[keys[idx - 1]] : null;
+    const delta = prev ? cur.votes - prev.votes : null;
+    return { ...cur, delta };
+  });
+
+  const rowsDesc = rows.reverse().slice(0, 15);
   tbody.innerHTML = rowsDesc.map(r => {
-    const voteRes = formatVoteChange(r["涨幅"]);
-    const timeStr = r["时间"] ? r["时间"].substring(5, 16) : "-";
-    const voteText = `${fmtNum(r["票数"])} / <span class="${voteRes.cls}">${voteRes.text}</span>`;
+    const voteRes = formatVoteChange(r.delta);
+    const timeStr = r.time ? r.time.substring(5, 16) : "-";
+    const voteText = `${fmtNum(r.votes)} / <span class="${voteRes.cls}">${voteRes.text}</span>`;
     return `<tr>
       <td>${timeStr}</td>
-      <td><span class="rank">${r["排名"] || "-"}</span></td>
+      <td><span class="rank">${r.rank || "-"}</span></td>
       <td class="votes">${voteText}</td>
-      <td class="votes">${fmtNum(r["距上一名票数差"])}</td>
+      <td class="votes">${fmtNum(r.dist)}</td>
     </tr>`;
   }).join("");
 }
@@ -1094,7 +1107,6 @@ function render(records) {
   if (elUpdate) elUpdate.innerText = latestRecord["时间"];
 
   renderCompare();
-
   renderHourly(records);
 
   const daily = buildDailyRecords(records);
