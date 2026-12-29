@@ -53,7 +53,7 @@
   .headline-deltas { display: flex; justify-content: center; margin: -4px 0 14px 0; }
   .headline-deltas .delta-box {
     display: grid;
-    grid-template-columns: 62px 44px 90px 70px 86px;
+    grid-template-columns: 62px 44px 90px 70px 86px 86px;
     align-items: center;
     column-gap: 8px;
     row-gap: 6px;
@@ -90,7 +90,8 @@
   }
   .headline-deltas .delta-votes,
   .headline-deltas .delta-gap,
-  .headline-deltas .delta-hourly {
+  .headline-deltas .delta-hourly,
+  .headline-deltas .delta-daily {
     font-weight: bold; font-size: 13px; text-align: center;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -303,14 +304,15 @@
     body { padding: 20px 12px 48px; }
 
     .headline-deltas .delta-box {
-      grid-template-columns: 54px 36px 76px 56px 72px;
+      grid-template-columns: 54px 36px 76px 56px 72px 72px;
       column-gap: 5px;
       padding: 8px 10px;
     }
     .headline-deltas .delta-rank,
     .headline-deltas .delta-votes,
     .headline-deltas .delta-gap,
-    .headline-deltas .delta-hourly { font-size: 12px; }
+    .headline-deltas .delta-hourly,
+    .headline-deltas .delta-daily { font-size: 12px; }
 
     .card { padding: 12px; }
 
@@ -346,13 +348,15 @@
     thead th:nth-child(1), tbody td:nth-child(1) { white-space: nowrap; }
 
     .table-card:nth-of-type(1) thead th:nth-child(1),
-    .table-card:nth-of-type(1) tbody td:nth-child(1) { width: 14%; }
+    .table-card:nth-of-type(1) tbody td:nth-child(1) { width: 12%; }
     .table-card:nth-of-type(1) thead th:nth-child(2),
-    .table-card:nth-of-type(1) tbody td:nth-child(2) { width: 36%; }
+    .table-card:nth-of-type(1) tbody td:nth-child(2) { width: 34%; }
     .table-card:nth-of-type(1) thead th:nth-child(3),
-    .table-card:nth-of-type(1) tbody td:nth-child(3) { width: 28%; }
+    .table-card:nth-of-type(1) tbody td:nth-child(3) { width: 22%; }
     .table-card:nth-of-type(1) thead th:nth-child(4),
-    .table-card:nth-of-type(1) tbody td:nth-child(4) { width: 22%; }
+    .table-card:nth-of-type(1) tbody td:nth-child(4) { width: 16%; }
+    .table-card:nth-of-type(1) thead th:nth-child(5),
+    .table-card:nth-of-type(1) tbody td:nth-child(5) { width: 16%; }
 
     .table-card:nth-of-type(2) thead th:nth-child(1),
     .table-card:nth-of-type(2) tbody td:nth-child(1) { width: 26%; }
@@ -393,6 +397,7 @@
         <span>票数</span>
         <span>差距</span>
         <span>每小时增幅</span>
+        <span>每日增幅</span>
       </div>
       <div class="delta-line prev"><span class="delta-badge">加载中...</span></div>
     </div>
@@ -407,12 +412,13 @@
             <tr>
               <th>排名</th>
               <th>歌曲-歌手</th>
-              <th>票数</th>
+              <th>票数 / 时增</th>
+              <th>每日增幅</th>
               <th>票差</th>
             </tr>
           </thead>
           <tbody id="top15Tbody">
-            <tr><td colspan="4" class="empty">加载中...</td></tr>
+            <tr><td colspan="5" class="empty">加载中...</td></tr>
           </tbody>
         </table>
       </div>
@@ -588,6 +594,7 @@ function deltaText(n) {
 
 function buildCompareRow(r, tag, isTarget, gapHtml) {
   const hourly = r["涨幅"];
+  const daily = r["日涨幅"];
   const gapCell = gapHtml !== undefined && gapHtml !== null
     ? `<span class="delta-gap">${gapHtml}</span>`
     : `<span class="delta-gap none">-</span>`;
@@ -597,6 +604,7 @@ function buildCompareRow(r, tag, isTarget, gapHtml) {
     + `<span class="delta-votes">${fmtNum(r["票数"])}</span>`
     + gapCell
     + `<span class="delta-hourly ${deltaClass(hourly)}">${deltaText(hourly)}</span>`
+    + `<span class="delta-daily ${deltaClass(daily)}">${deltaText(daily)}</span>`
     + `</div>`;
 }
 
@@ -605,7 +613,7 @@ function renderCompare() {
   if (!el) return;
 
   const head = `<div class="delta-head">`
-    + `<span></span><span>排名</span><span>票数</span><span>差距</span><span>每小时增幅</span>`
+    + `<span></span><span>排名</span><span>票数</span><span>差距</span><span>每小时增幅</span><span>每日增幅</span>`
     + `</div>`;
 
   if (!top15Latest || top15Latest.length === 0) {
@@ -827,12 +835,21 @@ function initChartDate() {
   };
 }
 
+function getDayZeroVotes(records, song, dateStr) {
+  const dayRows = records
+    .filter(r => (r["歌曲名"] || "").trim() === song && r["时间"].startsWith(dateStr))
+    .sort((a, b) => a["时间"].localeCompare(b["时间"]));
+  if (!dayRows.length) return null;
+  const zero = dayRows.find(r => r["时间"].startsWith(dateStr + " 00:00"));
+  return Number((zero || dayRows[0])["票数"]) || 0;
+}
+
 function renderTop15(top15Records) {
   const tbody = document.getElementById("top15Tbody");
   if (!top15Records || top15Records.length === 0) {
     top15Latest = [];
     renderCompare();
-    tbody.innerHTML = `<tr><td colspan="4" class="empty">-</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="empty">-</td></tr>`;
     return;
   }
 
@@ -848,19 +865,30 @@ function renderTop15(top15Records) {
 
   const latest = top15Records.filter(r => r["时间"] === latestTime);
   latest.sort((a, b) => Number(a["排名"]) - Number(b["排名"]));
-  top15Latest = latest;
+  const latestDate = latestTime.split(" ")[0];
+
+  top15Latest = latest.map(r => {
+    const song = (r["歌曲名"] || "").trim();
+    const curVotes = Number(r["票数"]) || 0;
+    const dayZero = getDayZeroVotes(top15Records, song, latestDate);
+    return { ...r, "日涨幅": dayZero !== null ? curVotes - dayZero : null };
+  });
   renderCompare();
 
-  tbody.innerHTML = latest.map((r, i) => {
+  tbody.innerHTML = top15Latest.map((r, i) => {
+    const song = (r["歌曲名"] || "").trim();
     const voteRes = formatVoteChange(r["涨幅"]);
     const voteText = `<span class="vote-main">${fmtNum(r["票数"])}</span><span class="vote-sep"> / </span><span class="vote-change ${voteRes.cls}">${voteRes.text}</span>`;
-    const isTarget = (r["歌曲名"] || "").trim() === TARGET_SONG;
+    const isTarget = song === TARGET_SONG;
     const gapHtml = Number(r["排名"]) === 1
       ? "-"
-      : fmtNum((Number(latest[i - 1]["票数"]) || 0) - (Number(r["票数"]) || 0));
+      : fmtNum((Number(top15Latest[i - 1]["票数"]) || 0) - (Number(r["票数"]) || 0));
+
+    const dailyRes = formatVoteChange(r["日涨幅"]);
+    const dailyText = `<span class="${dailyRes.cls}">${dailyRes.text}</span>`;
 
     const curRank = Number(r["排名"]);
-    const prevRank = prevSnapshot[(r["歌曲名"] || "").trim()];
+    const prevRank = prevSnapshot[song];
     let rankHtml = `<span class="rank">${r["排名"] || "-"}</span>`;
     if (prevRank !== undefined && !isNaN(prevRank) && !isNaN(curRank)) {
       const diff = prevRank - curRank;
@@ -873,6 +901,7 @@ function renderTop15(top15Records) {
       <td>${rankHtml}</td>
       <td class="song-cell"><span class="song-name">${r["歌曲名"] || "-"}</span><span class="song-dash"> </span><span class="song-artist"><span class="song-hyphen">- </span>${r["歌手"] || "-"}</span></td>
       <td class="votes">${voteText}</td>
+      <td class="votes">${dailyText}</td>
       <td class="votes">${gapHtml}</td>
     </tr>`;
   }).join("");
