@@ -739,29 +739,46 @@ function getHourSnapshotVotes(records, song, dateStr, hour) {
   return Number(rows[rows.length - 1]["票数"]) || 0;
 }
 
-// 最新整点 vs 上一个整点
+// 最新记录票数 − 当前整点快照票数；如果最新记录本身就在整点（±2分钟），
+// 则退化为 当前整点快照 − 上一个整点快照
 function getLatestHourlyDelta(records, song, latestTime) {
   const parts = latestTime.split(" ");
   if (parts.length < 2) return null;
   const dateStr = parts[0];
   const latestHour = parseInt(parts[1].split(":")[0], 10);
 
-  const cur = getHourSnapshotVotes(records, song, dateStr, latestHour);
-  if (cur === null) return null;
+  // 当前整点快照（0~2分钟内最新一条）
+  const hourVotes = getHourSnapshotVotes(records, song, dateStr, latestHour);
+  if (hourVotes === null) return null;
 
-  // 上一个整点：同一天前一小时；如果 latestHour 是 0，则找前一天 23 点
+  // 最新一条记录的票数（不限制分钟）
+  const latestRow = records
+    .filter(r => (r["歌曲名"] || "").trim() === song
+      && r["时间"].startsWith(dateStr + " "))
+    .sort((a, b) => a["时间"].localeCompare(b["时间"]))
+    .pop();
+  if (!latestRow) return null;
+  const latestVotes = Number(latestRow["票数"]) || 0;
+
+  // 判断最新记录是不是整点快照本身（0~2分钟内）
+  const isHourSnapshot = isNearHourTime(latestRow["时间"], latestHour);
+
+  if (!isHourSnapshot) {
+    // 18:40 这种：最新票数 − 当前整点快照
+    return latestVotes - hourVotes;
+  }
+
+  // 整点本身：当前整点快照 − 上一个整点快照
   let prevDate = dateStr;
   let prevHour = latestHour - 1;
   if (prevHour < 0) {
-    prevDate = addOneDay(dateStr); // 用 addOneDay 反推前一天不方便，改用减一天
     prevDate = shiftDate(dateStr, -1);
     prevHour = 23;
   }
-  const prev = getHourSnapshotVotes(records, song, prevDate, prevHour);
-  if (prev === null) return null;
-  return cur - prev;
+  const prevVotes = getHourSnapshotVotes(records, song, prevDate, prevHour);
+  if (prevVotes === null) return null;
+  return hourVotes - prevVotes;
 }
-
 function shiftDate(dateStr, delta) {
   const d = new Date(dateStr + "T00:00:00");
   d.setDate(d.getDate() + delta);
