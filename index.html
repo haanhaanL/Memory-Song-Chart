@@ -162,10 +162,8 @@
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: 10px;
-    padding: 12px 14px;
   }
   .table-header-row .table-header {
-    padding: 0;
     text-align: center;
     font-size: 15px;
     white-space: nowrap;
@@ -787,9 +785,13 @@ function renderChart(dateStr) {
   }
 
   const nextDateStr = addOneDay(dateStr);
-  const nextZeroRecords = top15All.filter(r =>
-    r["时间"].startsWith(nextDateStr + " ") && isNearHourTime(r["时间"], 0)
-  );
+  const nextZeroRecords = top15All.filter(r => {
+    if (!r["时间"].startsWith(nextDateStr + " ")) return false;
+    const hm = r["时间"].split(" ")[1].split(":");
+    const h = parseInt(hm[0], 10);
+    const m = parseInt(hm[1], 10);
+    return h === 0 && m >= 0 && m <= 9;
+  });
 
   const labels = Array.from({length: 24}, (_, i) => `${i + 1}:00`);
 
@@ -803,7 +805,7 @@ function renderChart(dateStr) {
     const h = parseInt(hm[0], 10);
     const m = parseInt(hm[1], 10);
     if (isNaN(h) || isNaN(m)) return;
-    if (m > 2) return;
+    if (m > 9) return; // 每个整点只取 00–09 分最新一条
     if (!hourSnapshots[song]) hourSnapshots[song] = {};
     const cur = hourSnapshots[song][h];
     if (!cur || r["时间"] > cur.time) {
@@ -936,7 +938,7 @@ function renderChart(dateStr) {
             const dailyText = dailyVal === null || dailyVal === undefined
               ? '-'
               : (dailyVal > 0 ? '+' + dailyVal : dailyVal);
-            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${rankText}${p.seriesName}${artistText}</span><span class="tt-val" style="color:${color}">时 ${hourVal} / 日 ${dailyText}</span></div>`;
+            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${rankText}${p.seriesName}${artistText}</span><span class="tt-val" style="color:${color}">${hourVal} / ${dailyText}</span></div>`;
           }).join('');
         const hourLabel = params.length ? labels[params[0].dataIndex] : "";
         return `<div class="chart-tooltip"><div class="tt-head"><span>歌曲</span><span>${hourLabel} · 时 / 日</span></div>${rows}</div>`;
