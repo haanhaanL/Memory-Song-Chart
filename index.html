@@ -729,6 +729,49 @@ function getDayEndVotes(records, song, dateStr) {
   return null;
 }
 
+// 某个整点（±2分钟）最新一条票数；没有返回 null
+function getHourSnapshotVotes(records, song, dateStr, hour) {
+  const rows = records
+    .filter(r => (r["歌曲名"] || "").trim() === song
+      && r["时间"].startsWith(dateStr + " ")
+      && isNearHourTime(r["时间"], hour))
+    .sort((a, b) => a["时间"].localeCompare(b["时间"]));
+  if (!rows.length) return null;
+  return Number(rows[rows.length - 1]["票数"]) || 0;
+}
+
+// 最新整点 vs 上一个整点
+function getLatestHourlyDelta(records, song, latestTime) {
+  const parts = latestTime.split(" ");
+  if (parts.length < 2) return null;
+  const dateStr = parts[0];
+  const latestHour = parseInt(parts[1].split(":")[0], 10);
+
+  const cur = getHourSnapshotVotes(records, song, dateStr, latestHour);
+  if (cur === null) return null;
+
+  // 上一个整点：同一天前一小时；如果 latestHour 是 0，则找前一天 23 点
+  let prevDate = dateStr;
+  let prevHour = latestHour - 1;
+  if (prevHour < 0) {
+    prevDate = addOneDay(dateStr); // 用 addOneDay 反推前一天不方便，改用减一天
+    prevDate = shiftDate(dateStr, -1);
+    prevHour = 23;
+  }
+  const prev = getHourSnapshotVotes(records, song, prevDate, prevHour);
+  if (prev === null) return null;
+  return cur - prev;
+}
+
+function shiftDate(dateStr, delta) {
+  const d = new Date(dateStr + "T00:00:00");
+  d.setDate(d.getDate() + delta);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function renderChart(dateStr) {
   const el = document.getElementById('trendChart');
   if (chartInstance) chartInstance.dispose();
@@ -990,7 +1033,12 @@ function renderTop15(top15Records) {
     const song = (r["歌曲名"] || "").trim();
     const dayStart = getDayZeroVotes(top15Records, song, latestDate);
     const dayEnd = getDayEndVotes(top15Records, song, latestDate);
-    return { ...r, "日涨幅": (dayStart !== null && dayEnd !== null) ? dayEnd - dayStart : null };
+    const hourly = getLatestHourlyDelta(top15Records, song, latestTime);
+    return {
+      ...r,
+      "涨幅": hourly, // 顶部每小时增幅用这个，不读 CSV 的涨幅
+      "日涨幅": (dayStart !== null && dayEnd !== null) ? dayEnd - dayStart : null
+    };
   });
   renderCompare();
 
