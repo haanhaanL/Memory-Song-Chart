@@ -512,6 +512,15 @@ function getLocalDateStr(d) {
   return `${y}-${m}-${day}`;
 }
 
+function addOneDay(dateStr) {
+  const d = new Date(dateStr + "T00:00:00");
+  d.setDate(d.getDate() + 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function formatVoteChange(n, defaultVal = "-") {
   if (n === undefined || n === null || n === "") return { text: defaultVal, cls: "gray-text" };
   const num = Number(n);
@@ -643,29 +652,23 @@ function renderCompare() {
   const next = top15Latest.find(r => Number(r["排名"]) === targetRank + 1);
 
   if (targetRank >= 1 && targetRank <= 8) {
-    // 1–8：当前 + 下一名 + 第十名
     addRow(next, "下一名", false);
     addRow(rank10, "第十名", false);
   } else if (targetRank === 9) {
-    // 9：当前 + 第十名
     addRow(rank10, "第十名", false);
   } else if (targetRank === 10) {
-    // 10：上一名 + 当前 + 下一名
     addRow(prev, "上一名", false);
     addRow(next, "下一名", false);
   } else if (targetRank === 11) {
-    // 11：第十名 + 当前 + 下一名
     addRow(rank10, "第十名", false);
     addRow(next, "下一名", false);
   } else if (targetRank > 11) {
-    // >11：第十名 + 上一名 + 当前
     addRow(rank10, "第十名", false);
     addRow(prev, "上一名", false);
   }
 
   rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
 
-  // 展示顺序：第十名 → 上一名 → 当前 → 下一名
   const order = { "第十名": 0, "上一名": 1, "当前": 2, "下一名": 3 };
   rows.sort((a, b) => (order[a.tag] ?? 9) - (order[b.tag] ?? 9));
 
@@ -707,32 +710,26 @@ function renderChart(dateStr) {
   }
 
   // 次日 00:00 归到当天 24 点
-  function addOneDay(dateStr) {
-    const d = new Date(dateStr + "T00:00:00");
-    d.setDate(d.getDate() + 1);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  }
   const nextDateStr = addOneDay(dateStr);
   const nextZeroRecords = top15All.filter(r =>
     r["时间"].startsWith(nextDateStr + " 00:00")
   );
 
-  const labels = Array.from({length: 25}, (_, i) => `${i}:00`);
+  const labels = Array.from({length: 24}, (_, i) => `${i + 1}:00`);
 
   const bySong = {};
   dayRecords.forEach(r => {
     const song = (r["歌曲名"] || "-").trim();
-    const hour = parseInt(r["时间"].split(" ")[1].split(":")[0], 10);
+    const hourRaw = parseInt(r["时间"].split(" ")[1].split(":")[0], 10);
+    if (hourRaw === 0) return; // 0 点归前一天 24 点，这里跳过
     if (!bySong[song]) bySong[song] = {};
     const val = r["涨幅"];
     if (val !== undefined && val !== null && val !== "") {
-      bySong[song][hour] = Number(val);
+      bySong[song][hourRaw] = Number(val);
     }
   });
 
+  // 次日 00:00 写到 24 点
   nextZeroRecords.forEach(r => {
     const song = (r["歌曲名"] || "-").trim();
     if (!bySong[song]) bySong[song] = {};
@@ -761,15 +758,18 @@ function renderChart(dateStr) {
     const song = (r["歌曲名"] || "-").trim();
     latestVotesMap[song] = Number(r["票数"]) || 0;
   });
+
   const nextZeroVotesMap = {};
   nextZeroRecords.forEach(r => {
     const song = (r["歌曲名"] || "-").trim();
     nextZeroVotesMap[song] = Number(r["票数"]) || 0;
   });
+
   const dayZeroBySong = {};
   Object.keys(bySong).forEach(song => {
     dayZeroBySong[song] = getDayZeroVotes(top15All, song, dateStr);
   });
+
   const dailyDeltaMap = {};
   Object.keys(bySong).forEach(song => {
     const z = dayZeroBySong[song];
@@ -783,7 +783,7 @@ function renderChart(dateStr) {
 
   const series = Object.keys(bySong).map(song => {
     const data = [];
-    for (let h = 0; h <= 24; h++) {
+    for (let h = 1; h <= 24; h++) {
       data.push(bySong[song][h] !== undefined ? bySong[song][h] : null);
     }
     const isTarget = song === TARGET_SONG;
@@ -843,7 +843,8 @@ function renderChart(dateStr) {
             const rank = rankMap[p.seriesName];
             const artist = artistMap[p.seriesName];
             const rankText = rank ? `${rank} ` : "";
-            const artistText = artist ? ` - ${artist}` : "";const hourVal = p.value > 0 ? '+' + p.value : p.value;
+            const artistText = artist ? ` - ${artist}` : "";
+            const hourVal = p.value > 0 ? '+' + p.value : p.value;
             const dailyVal = dailyDeltaMap[p.seriesName];
             const dailyText = dailyVal === null || dailyVal === undefined
               ? '-'
@@ -882,7 +883,7 @@ function renderChart(dateStr) {
       axisLabel: {
         color: '#7a6a92',
         fontSize: 12,
-        interval: function(index) { return index % 3 === 0 || index === 24; }
+        interval: function(index) { return index % 3 === 0 || index === 23; }
       },
       splitLine: { show: false }
     },
