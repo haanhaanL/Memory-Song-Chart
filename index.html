@@ -1079,7 +1079,7 @@ function renderVotesChart(dateStr) {
 
   const songs = Object.keys(hourSnapshots).filter(song => {
     const info = latestRankBySong[song];
-    return !info || info.rank !== 1;
+    return !info || info.rank > 3;
   });
   const bySongVotes = {};
   songs.forEach(song => {
