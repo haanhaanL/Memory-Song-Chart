@@ -804,7 +804,6 @@ function renderChart(dateStr) {
     const m = parseInt(hm[1], 10);
     if (isNaN(h) || isNaN(m)) return;
     if (m > 2) return;
-    if (h === 0) return; // 0 点归前一天 24 点
     if (!hourSnapshots[song]) hourSnapshots[song] = {};
     const cur = hourSnapshots[song][h];
     if (!cur || r["时间"] > cur.time) {
@@ -826,7 +825,7 @@ function renderChart(dateStr) {
   const bySong = {};
   Object.keys(hourSnapshots).forEach(song => {
     bySong[song] = {};
-    let prev = null;
+    let prev = hourSnapshots[song][0] ? hourSnapshots[song][0].votes : null;
     for (let h = 1; h <= 23; h++) {
       const snap = hourSnapshots[song][h];
       if (snap) {
