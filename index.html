@@ -1066,8 +1066,21 @@ function renderVotesChart(dateStr) {
     }
   });
 
-  // 组装每个歌曲的 1..24 点票数
-  const songs = Object.keys(hourSnapshots);
+  // 组装每个歌曲的 1..24 点票数（排除第 1 名）
+  const latestRankBySong = {};
+  dayRecords.forEach(r => {
+    const song = (r["歌曲名"] || "-").trim();
+    const rank = Number(r["排名"]);
+    if (!song || isNaN(rank)) return;
+    if (!latestRankBySong[song] || r["时间"] > latestRankBySong[song].time) {
+      latestRankBySong[song] = { rank, time: r["时间"] };
+    }
+  });
+
+  const songs = Object.keys(hourSnapshots).filter(song => {
+    const info = latestRankBySong[song];
+    return !info || info.rank !== 1;
+  });
   const bySongVotes = {};
   songs.forEach(song => {
     bySongVotes[song] = {};
