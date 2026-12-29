@@ -705,12 +705,8 @@ function renderCompare() {
   el.innerHTML = html;
 }
 
-const LINE_GRAY = "#b8b0c8";
+const LINE_GRAY = "#c8c8c8";
 const LINE_PINK = "#e94e9b";
-const GRAY_PALETTE = [
-  "#c4bcd4", "#b4acc4", "#a49cb6", "#d0c8de", "#ba9aca",
-  "#9c94ae", "#c8c0d8", "#aaa2bc", "#beb6ce", "#928aa4"
-];
 
 function getValidDateStr(v) {
   return (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.trim())) ? v.trim() : null;
@@ -791,19 +787,6 @@ function getLatestHourlyDelta(records, song, latestTime) {
   const prevVotes = getHourSnapshotVotes(records, song, prevDate, prevHour);
   if (prevVotes === null) return null;
   return hourVotes - prevVotes;
-}
-
-function getSongColorMap(songs) {
-  const map = {};
-  let gi = 0;
-  songs.forEach(song => {
-    if (song === TARGET_SONG) {
-      map[song] = LINE_PINK;
-    } else {
-      map[song] = GRAY_PALETTE[gi++ % GRAY_PALETTE.length];
-    }
-  });
-  return map;
 }
 
 function renderChart(dateStr) {
@@ -891,38 +874,50 @@ function renderChart(dateStr) {
   });
 
   const dayZeroBySong = {};
-  const dailyDeltaMap = {};
   Object.keys(bySong).forEach(song => {
     dayZeroBySong[song] = getDayZeroVotes(top15All, song, dateStr);
-    const endVotes = getDayEndVotes(top15All, song, dateStr);
-    dailyDeltaMap[song] = (dayZeroBySong[song] !== null && endVotes !== null)
-      ? endVotes - dayZeroBySong[song]
-      : null;
   });
 
-  const songList = Object.keys(bySong);
-  const colorMap = getSongColorMap(songList);
+  const dailyDeltaMap = {};
+  Object.keys(bySong).forEach(song => {
+    const z = dayZeroBySong[song];
+    const endVotes = getDayEndVotes(top15All, song, dateStr);
+    dailyDeltaMap[song] = (z !== null && endVotes !== null) ? endVotes - z : null;
+  });
 
-  const series = songList.map(song => {
+  // 第一张图：灰线分深浅、加粗
+  const GRAY_PALETTE = ["#b8b0c8", "#a8a0b8", "#9890a8", "#c8c0d8", "#b0a8c0", "#9c94ac", "#c0b8d0", "#a098b0", "#b4acc4", "#8c84a0"];
+  let grayIndex = 0;
+
+  const series = Object.keys(bySong).map(song => {
     const data = [];
     for (let h = 1; h <= 24; h++) {
       data.push(bySong[song][h] !== undefined ? bySong[song][h] : null);
     }
     const isTarget = song === TARGET_SONG;
-    const color = colorMap[song];
+    const color = isTarget ? LINE_PINK : GRAY_PALETTE[grayIndex++ % GRAY_PALETTE.length];
     return {
       name: song,
       type: 'line',
       data: data,
-      showSymbol: false,
-      symbol: 'none',
-      smooth: 0.2,
+      symbolSize: isTarget ? 4 : 2,
       z: isTarget ? 10 : 1,
       itemStyle: { color: color },
-      lineStyle: { color: color, width: isTarget ? 2.5 : 1.2, opacity: isTarget ? 1 : 0.8 },
+      lineStyle: { color: color, width: isTarget ? 2 : 1.4, opacity: isTarget ? 1 : 0.8 },
       connectNulls: false
     };
   });
+
+  const OTHER_LEGEND = "其他";
+  const placeholderSeries = {
+    name: OTHER_LEGEND,
+    type: 'line',
+    data: [],
+    showSymbol: false,
+    itemStyle: { color: LINE_GRAY },
+    lineStyle: { color: LINE_GRAY, width: 1 },
+    z: 0
+  };
 
   chartInstance.setOption({
     tooltip: {
@@ -950,10 +945,10 @@ function renderChart(dateStr) {
       extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px; z-index: 99999; max-width: calc(100vw - 48px); box-sizing: border-box;',
       formatter: function(params) {
         const rows = params
-          .filter(p => p.value !== null && p.value !== undefined)
+          .filter(p => p.seriesName !== OTHER_LEGEND && p.value !== null && p.value !== undefined)
           .sort((a, b) => b.value - a.value)
           .map(p => {
-            const color = colorMap[p.seriesName] || "#999999";
+            const color = p.seriesName === TARGET_SONG ? LINE_PINK : "#a098b0";
             const rank = rankMap[p.seriesName];
             const artist = artistMap[p.seriesName];
             const rankText = rank ? `${rank} ` : "";
@@ -970,13 +965,17 @@ function renderChart(dateStr) {
       }
     },
     legend: {
-      data: [TARGET_SONG],
+      data: [TARGET_SONG, OTHER_LEGEND],
+      type: 'scroll',
       top: 0,
       left: 'center',
       icon: 'circle',
       itemWidth: 8,
       itemHeight: 8,
-      textStyle: { fontSize: 11, color: '#2c1a4a' }
+      itemGap: 14,
+      textStyle: { fontSize: 11, color: '#2c1a4a' },
+      pageIconColor: '#6a38b0',
+      pageTextStyle: { fontSize: 10, color: '#7a6a92' }
     },
     grid: { left: 48, right: 24, top: 48, bottom: 32 },
     xAxis: {
@@ -994,9 +993,6 @@ function renderChart(dateStr) {
     },
     yAxis: {
       type: 'value',
-      scale: true,
-      min: function(v) { return Math.max(0, Math.floor((v.min - 500) / 500) * 500); },
-      max: function(v) { return Math.ceil((v.max + 500) / 500) * 500; },
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
@@ -1006,10 +1002,11 @@ function renderChart(dateStr) {
       },
       splitLine: { lineStyle: { color: '#f0eaf9' } }
     },
-    series: series
+    series: [...series, placeholderSeries]
   });
 }
 
+// 第二张图：Top15票数趋势（排除前3名、无数据点、曲线、去掉背景横线）
 function renderVotesChart(dateStr) {
   const el = document.getElementById('votesChart');
   if (!el) return;
@@ -1064,20 +1061,20 @@ function renderVotesChart(dateStr) {
     }
   });
 
-  let latestTime = "";
-  dayRecords.forEach(r => { if (r["时间"] > latestTime) latestTime = r["时间"]; });
-  const rankMap = {};
-  const artistMap = {};
-  dayRecords.filter(r => r["时间"] === latestTime).forEach(r => {
+  // 排除前 3 名
+  const latestRankBySong = {};
+  dayRecords.forEach(r => {
     const song = (r["歌曲名"] || "-").trim();
-    rankMap[song] = r["排名"];
-    artistMap[song] = r["歌手"] || "";
+    const rank = Number(r["排名"]);
+    if (!song || isNaN(rank)) return;
+    if (!latestRankBySong[song] || r["时间"] > latestRankBySong[song].time) {
+      latestRankBySong[song] = { rank, time: r["时间"] };
+    }
   });
 
   const songs = Object.keys(hourSnapshots).filter(song => {
-    const rank = Number(rankMap[song]);
-    if (isNaN(rank)) return true;
-    return rank > 3;
+    const info = latestRankBySong[song];
+    return !info || info.rank > 3;
   });
 
   const bySongVotes = {};
@@ -1090,7 +1087,15 @@ function renderVotesChart(dateStr) {
     bySongVotes[song][24] = nextZeroSnapshots[song] ? nextZeroSnapshots[song].votes : null;
   });
 
-  const colorMap = getSongColorMap(songs);
+  let latestTime = "";
+  dayRecords.forEach(r => { if (r["时间"] > latestTime) latestTime = r["时间"]; });
+  const rankMap = {};
+  const artistMap = {};
+  dayRecords.filter(r => r["时间"] === latestTime).forEach(r => {
+    const song = (r["歌曲名"] || "-").trim();
+    rankMap[song] = r["排名"];
+    artistMap[song] = r["歌手"] || "";
+  });
 
   const series = songs.map(song => {
     const data = [];
@@ -1098,20 +1103,31 @@ function renderVotesChart(dateStr) {
       data.push(bySongVotes[song][h] !== undefined ? bySongVotes[song][h] : null);
     }
     const isTarget = song === TARGET_SONG;
-    const color = colorMap[song];
+    const color = isTarget ? LINE_PINK : LINE_GRAY;
     return {
       name: song,
       type: 'line',
       data: data,
       showSymbol: false,
       symbol: 'none',
-      smooth: 0.25,
+      smooth: true,
       z: isTarget ? 10 : 1,
       itemStyle: { color: color },
-      lineStyle: { color: color, width: isTarget ? 2.5 : 1.2, opacity: isTarget ? 1 : 0.8 },
+      lineStyle: { color: color, width: isTarget ? 2 : 1 },
       connectNulls: false
     };
   });
+
+  const OTHER_LEGEND = "其他";
+  const placeholderSeries = {
+    name: OTHER_LEGEND,
+    type: 'line',
+    data: [],
+    showSymbol: false,
+    itemStyle: { color: LINE_GRAY },
+    lineStyle: { color: LINE_GRAY, width: 1 },
+    z: 0
+  };
 
   votesChartInstance.setOption({
     tooltip: {
@@ -1125,10 +1141,10 @@ function renderVotesChart(dateStr) {
       extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px; z-index: 99999; max-width: calc(100vw - 48px); box-sizing: border-box;',
       formatter: function(params) {
         const rows = params
-          .filter(p => p.value !== null && p.value !== undefined)
+          .filter(p => p.seriesName !== OTHER_LEGEND && p.value !== null && p.value !== undefined)
           .sort((a, b) => b.value - a.value)
           .map(p => {
-            const color = colorMap[p.seriesName] || "#a098b0";
+            const color = p.seriesName === TARGET_SONG ? LINE_PINK : "#999999";
             const rank = rankMap[p.seriesName];
             const artist = artistMap[p.seriesName];
             const rankText = rank ? `${rank} ` : "";
@@ -1141,13 +1157,17 @@ function renderVotesChart(dateStr) {
       }
     },
     legend: {
-      data: [TARGET_SONG],
+      data: [TARGET_SONG, OTHER_LEGEND],
+      type: 'scroll',
       top: 0,
       left: 'center',
       icon: 'circle',
       itemWidth: 8,
       itemHeight: 8,
-      textStyle: { fontSize: 11, color: '#2c1a4a' }
+      itemGap: 14,
+      textStyle: { fontSize: 11, color: '#2c1a4a' },
+      pageIconColor: '#6a38b0',
+      pageTextStyle: { fontSize: 10, color: '#7a6a92' }
     },
     grid: { left: 64, right: 24, top: 48, bottom: 32 },
     xAxis: {
@@ -1166,8 +1186,6 @@ function renderVotesChart(dateStr) {
     yAxis: {
       type: 'value',
       scale: true,
-      min: function(v) { return Math.max(0, Math.floor((v.min - 5000) / 5000) * 5000); },
-      max: function(v) { return Math.ceil((v.max + 5000) / 5000) * 5000; },
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
@@ -1177,7 +1195,7 @@ function renderVotesChart(dateStr) {
       },
       splitLine: { show: false }
     },
-    series: series
+    series: [...series, placeholderSeries]
   });
 }
 
