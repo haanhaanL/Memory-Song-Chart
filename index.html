@@ -472,6 +472,14 @@
     </div>
     <div class="chart-container" id="trendChart"></div>
   </div>
+
+  <div class="card">
+    <div class="chart-header-row">
+      <div class="chart-header">Top15票数趋势</div>
+      <input type="date" id="votesChartDate" class="chart-date">
+    </div>
+    <div class="chart-container" id="votesChart"></div>
+  </div>
 </div>
 
 <div class="watermark"></div>
@@ -514,6 +522,15 @@ function getLocalDateStr(d) {
 function addOneDay(dateStr) {
   const d = new Date(dateStr + "T00:00:00");
   d.setDate(d.getDate() + 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function shiftDate(dateStr, delta) {
+  const d = new Date(dateStr + "T00:00:00");
+  d.setDate(d.getDate() + delta);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
@@ -586,6 +603,7 @@ function buildDailyRecords(records) {
 }
 
 let chartInstance = null;
+let votesChartInstance = null;
 let top15Latest = [];
 let top15All = [];
 let latestSongVotes = null;
@@ -739,19 +757,17 @@ function getHourSnapshotVotes(records, song, dateStr, hour) {
   return Number(rows[rows.length - 1]["票数"]) || 0;
 }
 
-// 最新记录票数 − 当前整点快照票数；如果最新记录本身就在整点（±2分钟），
-// 则退化为 当前整点快照 − 上一个整点快照
+// 需求：最新记录票数 − 当前整点快照票数；如果最新记录本身就在整点（±2分钟），则 当前整点快照 − 上一个整点快照
 function getLatestHourlyDelta(records, song, latestTime) {
   const parts = latestTime.split(" ");
   if (parts.length < 2) return null;
   const dateStr = parts[0];
   const latestHour = parseInt(parts[1].split(":")[0], 10);
+  if (isNaN(latestHour)) return null;
 
-  // 当前整点快照（0~2分钟内最新一条）
   const hourVotes = getHourSnapshotVotes(records, song, dateStr, latestHour);
   if (hourVotes === null) return null;
 
-  // 最新一条记录的票数（不限制分钟）
   const latestRow = records
     .filter(r => (r["歌曲名"] || "").trim() === song
       && r["时间"].startsWith(dateStr + " "))
@@ -760,15 +776,12 @@ function getLatestHourlyDelta(records, song, latestTime) {
   if (!latestRow) return null;
   const latestVotes = Number(latestRow["票数"]) || 0;
 
-  // 判断最新记录是不是整点快照本身（0~2分钟内）
   const isHourSnapshot = isNearHourTime(latestRow["时间"], latestHour);
 
   if (!isHourSnapshot) {
-    // 18:40 这种：最新票数 − 当前整点快照
     return latestVotes - hourVotes;
   }
 
-  // 整点本身：当前整点快照 − 上一个整点快照
   let prevDate = dateStr;
   let prevHour = latestHour - 1;
   if (prevHour < 0) {
@@ -778,14 +791,6 @@ function getLatestHourlyDelta(records, song, latestTime) {
   const prevVotes = getHourSnapshotVotes(records, song, prevDate, prevHour);
   if (prevVotes === null) return null;
   return hourVotes - prevVotes;
-}
-function shiftDate(dateStr, delta) {
-  const d = new Date(dateStr + "T00:00:00");
-  d.setDate(d.getDate() + delta);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 function renderChart(dateStr) {
@@ -823,7 +828,7 @@ function renderChart(dateStr) {
     const h = parseInt(hm[0], 10);
     const m = parseInt(hm[1], 10);
     if (isNaN(h) || isNaN(m)) return;
-    if (m > 9) return; // 每个整点只取 00–09 分最新一条
+    if (m > 9) return;
     if (!hourSnapshots[song]) hourSnapshots[song] = {};
     const cur = hourSnapshots[song][h];
     if (!cur || r["时间"] > cur.time) {
@@ -975,12 +980,7 @@ function renderChart(dateStr) {
       pageIconColor: '#6a38b0',
       pageTextStyle: { fontSize: 10, color: '#7a6a92' }
     },
-    grid: {
-      left: 48,
-      right: 24,
-      top: 48,
-      bottom: 32
-    },
+    grid: { left: 48, right: 24, top: 48, bottom: 32 },
     xAxis: {
       type: 'category',
       data: labels,
@@ -1009,6 +1009,186 @@ function renderChart(dateStr) {
   });
 }
 
+// 新增：Top15票数趋势图
+function renderVotesChart(dateStr) {
+  const el = document.getElementById('votesChart');
+  if (!el) return;
+  if (votesChartInstance) votesChartInstance.dispose();
+  votesChartInstance = echarts.init(el);
+
+  let dayRecords = top15All.filter(r => r["时间"].startsWith(dateStr));
+  if (!dayRecords.length) {
+    const dates = getChartDates();
+    if (dates.length && dates[dates.length - 1] !== dateStr) {
+      renderVotesChart(dates[dates.length - 1]);
+      const input = document.getElementById("votesChartDate");
+      if (input) input.value = dates[dates.length - 1];
+      return;
+    }
+    votesChartInstance.setOption({
+      title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#7a6a92', fontSize: 14, fontWeight: 'normal' } }
+    });
+    return;
+  }
+
+  const labels = Array.from({length: 24}, (_, i) => `${i + 1}:00`);
+
+  // 每个整点（±2分钟）取最新一条作为整点票数快照
+  const hourSnapshots = {};
+  dayRecords.forEach(r => {
+    const song = (r["歌曲名"] || "-").trim();
+    const parts = r["时间"].split(" ");
+    if (parts.length < 2) return;
+    const hm = parts[1].split(":");
+    const h = parseInt(hm[0], 10);
+    const m = parseInt(hm[1], 10);
+    if (isNaN(h) || isNaN(m)) return;
+    if (!isNearHourTime(r["时间"], h)) return;
+    if (!hourSnapshots[song]) hourSnapshots[song] = {};
+    const cur = hourSnapshots[song][h];
+    if (!cur || r["时间"] > cur.time) {
+      hourSnapshots[song][h] = { votes: Number(r["票数"]) || 0, time: r["时间"] };
+    }
+  });
+
+  // 次日 0 点区间最新一条 → 24 点
+  const nextDateStr = addOneDay(dateStr);
+  const nextZeroRecords = top15All.filter(r => {
+    if (!r["时间"].startsWith(nextDateStr + " ")) return false;
+    return isNearHourTime(r["时间"], 0);
+  });
+  const nextZeroSnapshots = {};
+  nextZeroRecords.forEach(r => {
+    const song = (r["歌曲名"] || "-").trim();
+    const cur = nextZeroSnapshots[song];
+    if (!cur || r["时间"] > cur.time) {
+      nextZeroSnapshots[song] = { votes: Number(r["票数"]) || 0, time: r["时间"] };
+    }
+  });
+
+  // 组装每个歌曲的 1..24 点票数
+  const songs = Object.keys(hourSnapshots);
+  const bySongVotes = {};
+  songs.forEach(song => {
+    bySongVotes[song] = {};
+    for (let h = 1; h <= 23; h++) {
+      const snap = hourSnapshots[song][h];
+      bySongVotes[song][h] = snap ? snap.votes : null;
+    }
+    bySongVotes[song][24] = nextZeroSnapshots[song] ? nextZeroSnapshots[song].votes : null;
+  });
+
+  // 最新排名/歌手用于 tooltip
+  let latestTime = "";
+  dayRecords.forEach(r => { if (r["时间"] > latestTime) latestTime = r["时间"]; });
+  const rankMap = {};
+  const artistMap = {};
+  dayRecords.filter(r => r["时间"] === latestTime).forEach(r => {
+    const song = (r["歌曲名"] || "-").trim();
+    rankMap[song] = r["排名"];
+    artistMap[song] = r["歌手"] || "";
+  });
+
+  const series = songs.map(song => {
+    const data = [];
+    for (let h = 1; h <= 24; h++) {
+      data.push(bySongVotes[song][h] !== undefined ? bySongVotes[song][h] : null);
+    }
+    const isTarget = song === TARGET_SONG;
+    const color = isTarget ? LINE_PINK : LINE_GRAY;
+    return {
+      name: song,
+      type: 'line',
+      data: data,
+      symbolSize: isTarget ? 4 : 2,
+      z: isTarget ? 10 : 1,
+      itemStyle: { color: color },
+      lineStyle: { color: color, width: isTarget ? 2 : 1 },
+      connectNulls: false
+    };
+  });
+
+  const OTHER_LEGEND = "其他";
+  const placeholderSeries = {
+    name: OTHER_LEGEND,
+    type: 'line',
+    data: [],
+    showSymbol: false,
+    itemStyle: { color: LINE_GRAY },
+    lineStyle: { color: LINE_GRAY, width: 1 },
+    z: 0
+  };
+
+  votesChartInstance.setOption({
+    tooltip: {
+      trigger: 'axis',
+      confine: false,
+      backgroundColor: '#ffffff',
+      borderColor: '#e6def5',
+      borderWidth: 1,
+      padding: 10,
+      textStyle: { color: '#2c1a4a', fontSize: 13 },
+      extraCssText: 'box-shadow: 0 4px 12px rgba(106,56,176,0.12); border-radius: 8px; z-index: 99999; max-width: calc(100vw - 48px); box-sizing: border-box;',
+      formatter: function(params) {
+        const rows = params
+          .filter(p => p.seriesName !== OTHER_LEGEND && p.value !== null && p.value !== undefined)
+          .sort((a, b) => b.value - a.value)
+          .map(p => {
+            const color = p.seriesName === TARGET_SONG ? LINE_PINK : "#999999";
+            const rank = rankMap[p.seriesName];
+            const artist = artistMap[p.seriesName];
+            const rankText = rank ? `${rank} ` : "";
+            const artistText = artist ? ` - ${artist}` : "";
+            const voteText = Number(p.value).toLocaleString('zh-CN');
+            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span><span class="tt-date">${rankText}${p.seriesName}${artistText}</span><span class="tt-val" style="color:${color}">${voteText}</span></div>`;
+          }).join('');
+        const hourLabel = params.length ? labels[params[0].dataIndex] : "";
+        return `<div class="chart-tooltip"><div class="tt-head"><span>歌曲</span><span>${hourLabel} · 票数</span></div>${rows}</div>`;
+      }
+    },
+    legend: {
+      data: [TARGET_SONG, OTHER_LEGEND],
+      type: 'scroll',
+      top: 0,
+      left: 'center',
+      icon: 'circle',
+      itemWidth: 8,
+      itemHeight: 8,
+      itemGap: 14,
+      textStyle: { fontSize: 11, color: '#2c1a4a' },
+      pageIconColor: '#6a38b0',
+      pageTextStyle: { fontSize: 10, color: '#7a6a92' }
+    },
+    grid: { left: 64, right: 24, top: 48, bottom: 32 },
+    xAxis: {
+      type: 'category',
+      data: labels,
+      boundaryGap: false,
+      axisLine: { lineStyle: { color: '#e6def5' } },
+      axisTick: { show: false },
+      axisLabel: {
+        color: '#7a6a92',
+        fontSize: 12,
+        interval: function(index) { return index % 3 === 0 || index === 23; }
+      },
+      splitLine: { show: false }
+    },
+    yAxis: {
+      type: 'value',
+      scale: true,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: {
+        color: '#7a6a92',
+        fontSize: 12,
+        formatter: function(value) { return value.toLocaleString('zh-CN'); }
+      },
+      splitLine: { lineStyle: { color: '#f0eaf9' } }
+    },
+    series: [...series, placeholderSeries]
+  });
+}
+
 function initChartDate() {
   const input = document.getElementById("chartDate");
   const dates = getChartDates();
@@ -1022,6 +1202,22 @@ function initChartDate() {
   input.onchange = () => {
     const v = getValidDateStr(input.value);
     if (v) renderChart(v);
+  };
+}
+
+function initVotesChartDate() {
+  const input = document.getElementById("votesChartDate");
+  const dates = getChartDates();
+  if (!dates.length || !input) return;
+  const todayStr = getLocalDateStr();
+  input.min = dates[0];
+  input.max = todayStr;
+  const fallback = dates.includes(todayStr) ? todayStr : dates[dates.length - 1];
+  input.value = getValidDateStr(input.value) || fallback;
+  renderVotesChart(input.value);
+  input.onchange = () => {
+    const v = getValidDateStr(input.value);
+    if (v) renderVotesChart(v);
   };
 }
 
@@ -1055,7 +1251,7 @@ function renderTop15(top15Records) {
     const hourly = getLatestHourlyDelta(top15Records, song, latestTime);
     return {
       ...r,
-      "涨幅": hourly, // 顶部每小时增幅用这个，不读 CSV 的涨幅
+      "涨幅": hourly,
       "日涨幅": (dayStart !== null && dayEnd !== null) ? dayEnd - dayStart : null
     };
   });
@@ -1100,7 +1296,6 @@ function renderHourly(records) {
     return;
   }
 
-  // 每个整点（±2分钟）取最新一条，再算与上一整点的票数差
   const hourMap = {};
   records.forEach(r => {
     if (!isNearHourTime(r["时间"])) return;
@@ -1198,6 +1393,7 @@ function loadTop15() {
       top15All = records;
       renderTop15(records);
       initChartDate();
+      initVotesChartDate();
     })
     .catch(err => {
       console.error(err);
