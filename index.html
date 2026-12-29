@@ -706,6 +706,20 @@ function renderChart(dateStr) {
     }
   }
 
+  // 次日 00:00 归到当天 24 点
+  function addOneDay(dateStr) {
+    const d = new Date(dateStr + "T00:00:00");
+    d.setDate(d.getDate() + 1);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+  const nextDateStr = addOneDay(dateStr);
+  const nextZeroRecords = top15All.filter(r =>
+    r["时间"].startsWith(nextDateStr + " 00:00")
+  );
+
   const labels = Array.from({length: 25}, (_, i) => `${i}:00`);
 
   const bySong = {};
@@ -716,6 +730,17 @@ function renderChart(dateStr) {
     const val = r["涨幅"];
     if (val !== undefined && val !== null && val !== "") {
       bySong[song][hour] = Number(val);
+    }
+  });
+
+  nextZeroRecords.forEach(r => {
+    const song = (r["歌曲名"] || "-").trim();
+    if (!bySong[song]) bySong[song] = {};
+    if (bySong[song][24] === undefined) {
+      const val = r["涨幅"];
+      bySong[song][24] = (val !== undefined && val !== null && val !== "")
+        ? Number(val)
+        : null;
     }
   });
 
@@ -736,15 +761,23 @@ function renderChart(dateStr) {
     const song = (r["歌曲名"] || "-").trim();
     latestVotesMap[song] = Number(r["票数"]) || 0;
   });
+  const nextZeroVotesMap = {};
+  nextZeroRecords.forEach(r => {
+    const song = (r["歌曲名"] || "-").trim();
+    nextZeroVotesMap[song] = Number(r["票数"]) || 0;
+  });
   const dayZeroBySong = {};
   Object.keys(bySong).forEach(song => {
     dayZeroBySong[song] = getDayZeroVotes(top15All, song, dateStr);
   });
   const dailyDeltaMap = {};
-  Object.keys(latestVotesMap).forEach(song => {
+  Object.keys(bySong).forEach(song => {
     const z = dayZeroBySong[song];
-    dailyDeltaMap[song] = (z !== null && z !== undefined)
-      ? latestVotesMap[song] - z
+    const endVotes = nextZeroVotesMap[song] !== undefined
+      ? nextZeroVotesMap[song]
+      : latestVotesMap[song];
+    dailyDeltaMap[song] = (z !== null && z !== undefined && endVotes !== undefined)
+      ? endVotes - z
       : null;
   });
 
