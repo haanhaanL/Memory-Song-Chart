@@ -1113,6 +1113,34 @@ function renderVotesChart(dateStr) {
     };
   });
 
+  // 固定 6 个区间
+  let allVotes = [];
+  songs.forEach(song => {
+    for (let h = 1; h <= 24; h++) {
+      const v = bySongVotes[song][h];
+      if (v !== null && v !== undefined) allVotes.push(v);
+    }
+  });
+
+  let yMin = 0, yMax = 100, yInterval = 20;
+  if (allVotes.length) {
+    const dataMin = Math.min(...allVotes);
+    const dataMax = Math.max(...allVotes);
+    const span = dataMax - dataMin || 1;
+    const rawStep = span / 6;
+    const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const norm = rawStep / mag;
+    let nice;
+    if (norm <= 1) nice = 1;
+    else if (norm <= 2) nice = 2;
+    else if (norm <= 5) nice = 5;
+    else nice = 10;
+    yInterval = nice * mag;
+    yMin = Math.floor(dataMin / yInterval) * yInterval;
+    yMax = yMin + yInterval * 6;
+    if (yMax < dataMax) yMax = Math.ceil(dataMax / yInterval) * yInterval;
+  }
+
   const OTHER_LEGEND = "其他";
   const placeholderSeries = {
     name: OTHER_LEGEND,
@@ -1180,8 +1208,9 @@ function renderVotesChart(dateStr) {
     },
     yAxis: {
       type: 'value',
-      scale: true,
-      splitNumber: 5,
+      min: yMin,
+      max: yMax,
+      interval: yInterval,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
