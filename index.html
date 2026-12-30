@@ -673,23 +673,19 @@ function renderCompare() {
   const next = top15Latest.find(r => Number(r["排名"]) === targetRank + 1);
 
   if (targetRank >= 1 && targetRank <= 9) {
-    // 1–9：上一名 → 当前 → 下一名 → 第十名
     addRow(prev, "上一名", false);
     rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
     addRow(next, "下一名", false);
     addRow(rank10, "第十名", false);
   } else if (targetRank === 10) {
-    // 10：上一名 → 当前 → 下一名
     addRow(prev, "上一名", false);
     rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
     addRow(next, "下一名", false);
   } else if (targetRank === 11) {
-    // 11：第十名 → 当前 → 下一名
     addRow(rank10, "第十名", false);
     rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
     addRow(next, "下一名", false);
   } else if (targetRank > 11) {
-    // >11：第十名 → 上一名 → 当前
     addRow(rank10, "第十名", false);
     addRow(prev, "上一名", false);
     rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
@@ -887,7 +883,6 @@ function renderChart(dateStr) {
     dailyDeltaMap[song] = (z !== null && endVotes !== null) ? endVotes - z : null;
   });
 
-  // 第一张图：灰线分深浅、加粗
   const GRAY_PALETTE = ["#b8b0c8", "#a8a0b8", "#9890a8", "#c8c0d8", "#b0a8c0", "#9c94ac", "#c0b8d0", "#a098b0", "#b4acc4", "#8c84a0"];
   let grayIndex = 0;
 
@@ -1008,7 +1003,6 @@ function renderChart(dateStr) {
   });
 }
 
-// 第二张图：Top15票数趋势（排除前3名、无数据点、曲线、去掉背景横线）
 function renderVotesChart(dateStr) {
   const el = document.getElementById('votesChart');
   if (!el) return;
@@ -1063,7 +1057,6 @@ function renderVotesChart(dateStr) {
     }
   });
 
-  // 排除前 3 名
   const latestRankBySong = {};
   dayRecords.forEach(r => {
     const song = (r["歌曲名"] || "-").trim();
@@ -1197,7 +1190,7 @@ function renderVotesChart(dateStr) {
         formatter: function(value) { return value.toLocaleString('zh-CN'); }
       },
       splitLine: { show: false }
-    }
+    },
     series: [...series, placeholderSeries]
   });
 }
