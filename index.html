@@ -905,7 +905,7 @@ function renderChart(dateStr) {
     };
   });
 
-  // 5 区间 + 整数标签 + 最高自适应
+  // 5 区间 + 整数标签 + 最大/最小自适应
   const deltaValues = [];
   Object.keys(bySong).forEach(song => {
     for (let h = 1; h <= 24; h++) {
@@ -927,13 +927,16 @@ function renderChart(dateStr) {
     else if (norm <= 5) nice = 5;
     else nice = 10;
     yInterval = Math.max(1, Math.round(nice * mag));
-  
-    yMin = Math.max(0, Math.floor(dataMin / yInterval) * yInterval);
-    yMax = yMin + yInterval * 5;
-  
-    while (yMax < dataMax) {
-      yMin += yInterval;
-      yMax = yMin + yInterval * 5;
+
+    yMax = Math.ceil(dataMax / yInterval) * yInterval;
+    yMin = yMax - yInterval * 5;
+    if (yMin < 0) yMin = 0;
+
+    while (yMin > dataMin) {
+      yInterval += 1;
+      yMax = Math.ceil(dataMax / yInterval) * yInterval;
+      yMin = yMax - yInterval * 5;
+      if (yMin < 0) yMin = 0;
     }
   }
 
@@ -1148,7 +1151,7 @@ function renderVotesChart(dateStr) {
     };
   });
 
-  // 5 区间 + 整数标签 + 最高自适应
+  // 5 区间 + 整数标签 + 最大/最小自适应
   const voteValues = [];
   songs.forEach(song => {
     for (let h = 1; h <= 24; h++) {
@@ -1170,13 +1173,16 @@ function renderVotesChart(dateStr) {
     else if (norm <= 5) nice = 5;
     else nice = 10;
     yInterval = Math.max(1, Math.round(nice * mag));
-  
-    yMin = Math.max(0, Math.floor(dataMin / yInterval) * yInterval);
-    yMax = yMin + yInterval * 5;
-  
-    while (yMax < dataMax) {
-      yMin += yInterval;
-      yMax = yMin + yInterval * 5;
+
+    yMax = Math.ceil(dataMax / yInterval) * yInterval;
+    yMin = yMax - yInterval * 5;
+    if (yMin < 0) yMin = 0;
+
+    while (yMin > dataMin) {
+      yInterval += 1;
+      yMax = Math.ceil(dataMax / yInterval) * yInterval;
+      yMin = yMax - yInterval * 5;
+      if (yMin < 0) yMin = 0;
     }
   }
 
