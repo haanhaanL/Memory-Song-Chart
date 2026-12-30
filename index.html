@@ -1113,7 +1113,7 @@ function renderVotesChart(dateStr) {
     };
   });
 
-  // 固定 6 个区间
+  // 固定 5 个区间
   let allVotes = [];
   songs.forEach(song => {
     for (let h = 1; h <= 24; h++) {
@@ -1127,7 +1127,7 @@ function renderVotesChart(dateStr) {
     const dataMin = Math.min(...allVotes);
     const dataMax = Math.max(...allVotes);
     const span = dataMax - dataMin || 1;
-    const rawStep = span / 6;
+    const rawStep = span / 5;
     const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
     const norm = rawStep / mag;
     let nice;
@@ -1137,7 +1137,7 @@ function renderVotesChart(dateStr) {
     else nice = 10;
     yInterval = nice * mag;
     yMin = Math.floor(dataMin / yInterval) * yInterval;
-    yMax = yMin + yInterval * 6;
+    yMax = yMin + yInterval * 5;
     if (yMax < dataMax) yMax = Math.ceil(dataMax / yInterval) * yInterval;
   }
 
