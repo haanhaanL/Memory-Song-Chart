@@ -672,26 +672,28 @@ function renderCompare() {
   const prev = top15Latest.find(r => Number(r["排名"]) === targetRank - 1);
   const next = top15Latest.find(r => Number(r["排名"]) === targetRank + 1);
 
-  if (targetRank >= 1 && targetRank <= 8) {
+  if (targetRank >= 1 && targetRank <= 9) {
+    // 1–9：上一名 → 当前 → 下一名 → 第十名
+    addRow(prev, "上一名", false);
+    rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
     addRow(next, "下一名", false);
-    addRow(rank10, "第十名", false);
-  } else if (targetRank === 9) {
     addRow(rank10, "第十名", false);
   } else if (targetRank === 10) {
+    // 10：上一名 → 当前 → 下一名
     addRow(prev, "上一名", false);
+    rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
     addRow(next, "下一名", false);
   } else if (targetRank === 11) {
+    // 11：第十名 → 当前 → 下一名
     addRow(rank10, "第十名", false);
+    rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
     addRow(next, "下一名", false);
   } else if (targetRank > 11) {
+    // >11：第十名 → 上一名 → 当前
     addRow(rank10, "第十名", false);
     addRow(prev, "上一名", false);
+    rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
   }
-
-  rows.push({ r: target, tag: "当前", isTarget: true, rank: targetRank });
-
-  const order = { "第十名": 0, "上一名": 1, "当前": 2, "下一名": 3 };
-  rows.sort((a, b) => (order[a.tag] ?? 9) - (order[b.tag] ?? 9));
 
   let html = head;
   rows.forEach(({ r, tag, isTarget }) => {
@@ -1186,6 +1188,7 @@ function renderVotesChart(dateStr) {
     yAxis: {
       type: 'value',
       scale: true,
+      splitNumber: 5,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
@@ -1194,7 +1197,7 @@ function renderVotesChart(dateStr) {
         formatter: function(value) { return value.toLocaleString('zh-CN'); }
       },
       splitLine: { show: false }
-    },
+    }
     series: [...series, placeholderSeries]
   });
 }
