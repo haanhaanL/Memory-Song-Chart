@@ -871,13 +871,29 @@ function renderChart(dateStr) {
     artistMap[song] = r["歌手"] || "";
   });
 
+  // 当天最新排名，只保留 4–11 名
+  const latestRankBySong = {};
+  dayRecords.forEach(r => {
+    const song = (r["歌曲名"] || "-").trim();
+    const rank = Number(r["排名"]);
+    if (!song || isNaN(rank)) return;
+    if (!latestRankBySong[song] || r["时间"] > latestRankBySong[song].time) {
+      latestRankBySong[song] = { rank, time: r["时间"] };
+    }
+  });
+
+  const chartSongs = Object.keys(bySong).filter(song => {
+    const info = latestRankBySong[song];
+    return info && info.rank >= 4 && info.rank <= 11;
+  });
+
   const dayZeroBySong = {};
-  Object.keys(bySong).forEach(song => {
+  chartSongs.forEach(song => {
     dayZeroBySong[song] = getDayZeroVotes(top15All, song, dateStr);
   });
 
   const dailyDeltaMap = {};
-  Object.keys(bySong).forEach(song => {
+  chartSongs.forEach(song => {
     const z = dayZeroBySong[song];
     const endVotes = getDayEndVotes(top15All, song, dateStr);
     dailyDeltaMap[song] = (z !== null && endVotes !== null) ? endVotes - z : null;
@@ -886,7 +902,7 @@ function renderChart(dateStr) {
   const GRAY_PALETTE = ["#b8b0c8", "#a8a0b8", "#9890a8", "#c8c0d8", "#b0a8c0", "#9c94ac", "#c0b8d0", "#a098b0", "#b4acc4", "#8c84a0"];
   let grayIndex = 0;
 
-  const series = Object.keys(bySong).map(song => {
+  const series = chartSongs.map(song => {
     const data = [];
     for (let h = 1; h <= 24; h++) {
       data.push(bySong[song][h] !== undefined ? bySong[song][h] : null);
@@ -907,7 +923,7 @@ function renderChart(dateStr) {
 
   // 5 区间 + 整数标签 + 最大/最小自适应
   const deltaValues = [];
-  Object.keys(bySong).forEach(song => {
+  chartSongs.forEach(song => {
     for (let h = 1; h <= 24; h++) {
       const v = bySong[song][h];
       if (v !== null && v !== undefined) deltaValues.push(v);
