@@ -927,19 +927,13 @@ function renderChart(dateStr) {
     else if (norm <= 5) nice = 5;
     else nice = 10;
     yInterval = Math.max(1, Math.round(nice * mag));
-    yMin = Math.floor(dataMin / yInterval) * yInterval;
+  
+    yMin = Math.max(0, Math.floor(dataMin / yInterval) * yInterval);
     yMax = yMin + yInterval * 5;
+  
     while (yMax < dataMax) {
       yMin += yInterval;
       yMax = yMin + yInterval * 5;
-    }
-    if (yMax - dataMax > yInterval) {
-      yMax = Math.ceil(dataMax / yInterval) * yInterval;
-      yMin = yMax - yInterval * 5;
-      while (yMin > dataMin) {
-        yMin -= yInterval;
-        yMax -= yInterval;
-      }
     }
   }
 
@@ -1176,19 +1170,13 @@ function renderVotesChart(dateStr) {
     else if (norm <= 5) nice = 5;
     else nice = 10;
     yInterval = Math.max(1, Math.round(nice * mag));
-    yMin = Math.floor(dataMin / yInterval) * yInterval;
+  
+    yMin = Math.max(0, Math.floor(dataMin / yInterval) * yInterval);
     yMax = yMin + yInterval * 5;
+  
     while (yMax < dataMax) {
       yMin += yInterval;
       yMax = yMin + yInterval * 5;
-    }
-    if (yMax - dataMax > yInterval) {
-      yMax = Math.ceil(dataMax / yInterval) * yInterval;
-      yMin = yMax - yInterval * 5;
-      while (yMin > dataMin) {
-        yMin -= yInterval;
-        yMax -= yInterval;
-      }
     }
   }
 
