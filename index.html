@@ -411,8 +411,8 @@
             <tr>
               <th>排名</th>
               <th>歌曲-歌手</th>
-              <th>票数 / 增幅</th>
-              <th>每日增幅</th>
+              <th>票数/增幅</th>
+              <th>时/日 增幅</th>
               <th>票差</th>
             </tr>
           </thead>
@@ -871,7 +871,6 @@ function renderChart(dateStr) {
     artistMap[song] = r["歌手"] || "";
   });
 
-  // 当天最新排名，只保留 4–11 名
   const latestRankBySong = {};
   dayRecords.forEach(r => {
     const song = (r["歌曲名"] || "-").trim();
@@ -921,7 +920,6 @@ function renderChart(dateStr) {
     };
   });
 
-  // 5 区间 + 整数标签 + 最大/最小自适应
   const deltaValues = [];
   chartSongs.forEach(song => {
     for (let h = 1; h <= 24; h++) {
@@ -1168,7 +1166,6 @@ function renderVotesChart(dateStr) {
     };
   });
 
-  // 5 区间 + 整数标签 + 最大/最小自适应
   const voteValues = [];
   songs.forEach(song => {
     for (let h = 1; h <= 24; h++) {
@@ -1348,7 +1345,8 @@ function renderTop15(top15Records) {
     const hourly = getLatestHourlyDelta(top15Records, song, latestTime);
     return {
       ...r,
-      "涨幅": hourly,
+      "原始涨幅": r["涨幅"],   // CSV 原始涨幅，给第3列
+      "涨幅": hourly,          // 整点差，给第4列“时”和顶部对比
       "日涨幅": (dayStart !== null && dayEnd !== null) ? dayEnd - dayStart : null
     };
   });
@@ -1356,15 +1354,20 @@ function renderTop15(top15Records) {
 
   tbody.innerHTML = top15Latest.map((r, i) => {
     const song = (r["歌曲名"] || "").trim();
-    const voteRes = formatVoteChange(r["涨幅"]);
-    const voteText = `<span class="vote-main">${fmtNum(r["票数"])}</span><span class="vote-sep"> / </span><span class="vote-change ${voteRes.cls}">${voteRes.text}</span>`;
+
+    // 第3列：票数 / CSV 原始涨幅
+    const rawRes = formatVoteChange(r["原始涨幅"]);
+    const voteText = `<span class="vote-main">${fmtNum(r["票数"])}</span><span class="vote-sep"> / </span><span class="vote-change ${rawRes.cls}">${rawRes.text}</span>`;
+
+    // 第4列：整点差 / 日涨幅
+    const hourlyRes = formatVoteChange(r["涨幅"]);
+    const dailyRes = formatVoteChange(r["日涨幅"]);
+    const tdText = `<span class="vote-change ${hourlyRes.cls}">${hourlyRes.text}</span><span class="vote-sep"> / </span><span class="vote-change ${dailyRes.cls}">${dailyRes.text}</span>`;
+
     const isTarget = song === TARGET_SONG;
     const gapHtml = Number(r["排名"]) === 1
       ? "-"
       : fmtNum((Number(top15Latest[i - 1]["票数"]) || 0) - (Number(r["票数"]) || 0));
-
-    const dailyRes = formatVoteChange(r["日涨幅"]);
-    const dailyText = `<span class="${dailyRes.cls}">${dailyRes.text}</span>`;
 
     const curRank = Number(r["排名"]);
     const prevRank = prevSnapshot[song];
@@ -1380,7 +1383,7 @@ function renderTop15(top15Records) {
       <td>${rankHtml}</td>
       <td class="song-cell"><span class="song-name">${r["歌曲名"] || "-"}</span><span class="song-dash"> </span><span class="song-artist"><span class="song-hyphen">- </span>${r["歌手"] || "-"}</span></td>
       <td class="votes">${voteText}</td>
-      <td class="votes">${dailyText}</td>
+      <td class="votes">${tdText}</td>
       <td class="votes">${gapHtml}</td>
     </tr>`;
   }).join("");
